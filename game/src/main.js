@@ -109,7 +109,11 @@ function setupShotState(kind) {
   flight.softLanding = true; flight.onTime = true;
   newFeats = FEATS.filter((f) => ['rings-5', 'frontWins-4', 'decisions-4'].includes(f.id));
 
-  if (kind === 'cover') { screen = 'flight'; decisionOpen = true; }
+  if (kind === 'cover') {
+    screen = 'flight'; decisionOpen = true;
+    // Cover framing: ring 6/6 hangs whole in the open frame ahead of the nose.
+    flight.rings[5].lateral = 0.24; flight.rings[5].alt = 2100;
+  }
   else if (kind === 'cockpit') { screen = 'cockpit'; }
   else if (kind === 'campaign') { screen = 'campaign'; }
   else if (kind === 'debrief') {
@@ -156,21 +160,25 @@ function radioLines(wide = false) {
 
 // ---------- flight screen (also the cover) ----------
 function drawFlightScreen(t) {
-  drawScene(ctx, 0, 64, W, 452, flight, t);
+  // Cover composition: side panels narrowed so the flight scene breathes —
+  // plane smaller and left of centre, ring whole ahead of its nose, front
+  // wall with rain and lightning owning the open right of the frame.
+  drawScene(ctx, 0, 64, W, 452, flight, t,
+    { cover: true, planeScale: 0.97, planeX: 0.462, planeY: 0.495 });
   drawTopBar(t);
 
-  drawDamagePanel(ctx, 16, 140, 292, 196, flight, true);
-  drawRadioLog(ctx, 16, 342, 292, 112, radioLines(), flight.damage.radio < 50);
+  drawDamagePanel(ctx, 16, 140, 264, 196, flight, true);
+  drawRadioLog(ctx, 16, 342, 264, 112, radioLines(), flight.damage.radio < 50);
 
   if (decisionOpen) {
-    drawDecisionCard(ctx, 880, 128, 384, decisionCard(flight), flight);
+    drawDecisionCard(ctx, 904, 128, 360, decisionCard(flight), flight);
   }
   // Objective strip under the decision card / top-right when flying free.
   const oy = decisionOpen ? 388 : 128;
   const nextRing = flight.rings.findIndex((r) => r.taken === null) + 1;
-  panel(ctx, 880, oy, 384, 74, 'OBJECTIVE');
-  txt(ctx, nextRing > 0 ? `Thread ring ${nextRing}/6, then land at ${ISLANDS[flight.sortie.to].name}` : `All rings judged — land at ${ISLANDS[flight.sortie.to].name}`, 894, oy + 28, 13.5, INK, 700);
-  txt(ctx, `Cargo: ${flight.sortie.cargo} · pay ${flight.sortie.pay.toLocaleString()} cr · rings so far ${flight.ringsHit}`, 894, oy + 49, 12.5, GOLD, 700);
+  panel(ctx, 904, oy, 360, 74, 'OBJECTIVE');
+  txt(ctx, nextRing > 0 ? `Thread ring ${nextRing}/6, then land at ${ISLANDS[flight.sortie.to].name}` : `All rings judged — land at ${ISLANDS[flight.sortie.to].name}`, 918, oy + 28, 13, INK, 700);
+  txt(ctx, `Cargo: ${flight.sortie.cargo} · pay ${flight.sortie.pay.toLocaleString()} cr · rings so far ${flight.ringsHit}`, 918, oy + 49, 12, GOLD, 700);
 
   // Full glass-cockpit strip along the bottom.
   const sy = 516, sh = 176;

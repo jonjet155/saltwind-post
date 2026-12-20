@@ -55,10 +55,13 @@ export function healthColour(v) { return v >= 75 ? TEAL : v >= 50 ? GOLD : ROSE;
 export function drawScene(ctx, x, y, w, h, flight, t, opts = {}) {
   ctx.save();
   rr(ctx, x, y, w, h, opts.radius ?? 0); ctx.clip();
-  const horizon = y + h * 0.44;
+  // Cover composition (opts.cover, flight screen only): horizon a touch higher
+  // so the runway can converge properly, front wall pushed into the open
+  // frame right of the ring where its rain and lightning read dramatically.
+  const horizon = y + h * (opts.cover ? 0.40 : 0.44);
   // Front edge sits right of centre so the wall, its rain shaft and the lightning
   // stay visible in the open frame; turbulence pushes it further into the picture.
-  const frontEdge = x + w * (0.60 - flight.turbulence * 0.05);
+  const frontEdge = x + w * ((opts.cover ? 0.635 : 0.60) - flight.turbulence * 0.05);
 
   const sky = ctx.createLinearGradient(0, y, 0, horizon);
   sky.addColorStop(0, '#1b2450'); sky.addColorStop(0.45, '#5b3a6e');
@@ -84,7 +87,7 @@ export function drawScene(ctx, x, y, w, h, flight, t, opts = {}) {
     ellipse(ctx, cx + cw * 0.3, cy + h * 0.012, cw * 0.6, h * 0.014);
   }
 
-  drawFrontWall(ctx, x, y, w, h, horizon, frontEdge, t);
+  drawFrontWall(ctx, x, y, w, h, horizon, frontEdge, t, opts.cover);
 
   // Sea.
   const sea = ctx.createLinearGradient(0, horizon, 0, y + h);
@@ -107,13 +110,15 @@ export function drawScene(ctx, x, y, w, h, flight, t, opts = {}) {
 
   drawIslandsAndPans(ctx, x, y, w, h, horizon, flight, t);
   drawSaltFlats(ctx, x, y, w, h, horizon, flight, t);
-  drawRunway(ctx, x, y, w, h, horizon, flight);
-  drawRainShaft(ctx, x, y, w, h, horizon, frontEdge, t);
-  drawRings(ctx, x, y, w, h, horizon, flight, t);
+  drawRunway(ctx, x, y, w, h, horizon, flight, opts.cover);
+  drawRainShaft(ctx, x, y, w, h, horizon, frontEdge, t, opts.cover);
+  // On the cover the ring ahead is drawn after the plane: it hangs in front
+  // of the nose, whole and unoccluded by wing or fuselage.
+  if (!opts.cover) drawRings(ctx, x, y, w, h, horizon, flight, t);
 
   if (!opts.noPlane) {
-    const px = x + w * (0.5 + flight.lateral * 0.16);
-    const py = y + h * (0.48 - (flight.alt - 1400) / 12000) + Math.sin(t * 2.1) * 3;
+    const px = x + w * (opts.planeX ?? (0.5 + flight.lateral * 0.16));
+    const py = y + h * (opts.planeY ?? (0.48 - (flight.alt - 1400) / 12000)) + Math.sin(t * 2.1) * 3;
     const planeScale = (h / 430) * (opts.planeScale ?? 1.18);
     // Ground shadow, offset away from the sun and far below the gear: the gap
     // between plane and shadow is what sells 1,860 ft.
@@ -127,15 +132,16 @@ export function drawScene(ctx, x, y, w, h, flight, t, opts = {}) {
     ctx.fill();
     drawPlane(ctx, px, py, planeScale, flight.roll, flight.plane.colour, t);
   }
+  if (opts.cover) drawRings(ctx, x, y, w, h, horizon, flight, t, true);
   ctx.restore();
 }
 
 // The weather front: towering dark wall with a sun-lit rim, shelf cloud and
 // faint lightning — the threat the whole campaign is racing.
-function drawFrontWall(ctx, x, y, w, h, horizon, frontEdge, t) {
+function drawFrontWall(ctx, x, y, w, h, horizon, frontEdge, t, drama = false) {
   const wall = ctx.createLinearGradient(frontEdge - w * 0.07, y, x + w, y);
   wall.addColorStop(0, 'rgba(24,28,52,0)');
-  wall.addColorStop(0.22, 'rgba(24,28,52,0.78)');
+  wall.addColorStop(drama ? 0.14 : 0.22, drama ? 'rgba(20,24,48,0.92)' : 'rgba(24,28,52,0.78)');
   wall.addColorStop(0.55, 'rgba(17,21,42,0.94)');
   wall.addColorStop(1, 'rgba(11,14,29,0.98)');
   ctx.fillStyle = wall;
@@ -153,7 +159,8 @@ function drawFrontWall(ctx, x, y, w, h, horizon, frontEdge, t) {
     g.addColorStop(0, '#4a3d63'); g.addColorStop(0.35, '#2b3050'); g.addColorStop(1, '#161b33');
     ctx.fillStyle = g;
     ellipse(ctx, cx, cy, w * rx, h * ry);
-    ctx.strokeStyle = 'rgba(255,166,96,0.34)'; ctx.lineWidth = Math.max(1.4, h * 0.005);
+    ctx.strokeStyle = drama ? 'rgba(255,176,102,0.36)' : 'rgba(255,166,96,0.34)';
+    ctx.lineWidth = Math.max(1.4, h * (drama ? 0.006 : 0.005));
     ctx.beginPath();
     ctx.ellipse(cx, cy, w * rx, h * ry, 0, Math.PI * 0.62, Math.PI * 1.38);
     ctx.stroke();
@@ -176,21 +183,31 @@ function drawFrontWall(ctx, x, y, w, h, horizon, frontEdge, t) {
   ctx.quadraticCurveTo(frontEdge + w * 0.10, horizon - h * 0.24, x + w, horizon - h * 0.20);
   ctx.stroke();
 
-  // Faint lightning inside the wall, breathing with time; never a white-out.
-  const flash = 0.35 + 0.45 * Math.max(0, Math.sin(t * 0.7));
-  const boltX = frontEdge + w * 0.075;
-  ctx.strokeStyle = `rgba(255,238,180,${0.20 * flash})`;
-  ctx.lineWidth = Math.max(4, h * 0.016); ctx.lineCap = 'round';
-  boltPath(ctx, boltX, y + h * 0.17, h);
-  ctx.strokeStyle = `rgba(255,244,205,${0.85 * flash})`;
-  ctx.lineWidth = Math.max(1.6, h * 0.005);
-  boltPath(ctx, boltX, y + h * 0.17, h);
-  ctx.strokeStyle = `rgba(255,244,205,${0.5 * flash})`;
+  // Lightning inside the wall, breathing with time; never a white-out. On the
+  // cover it strikes in the open frame between ring and decision panel.
+  const flash = drama ? 0.75 + 0.25 * Math.max(0, Math.sin(t * 0.7))
+    : 0.35 + 0.45 * Math.max(0, Math.sin(t * 0.7));
+  const boltX = frontEdge + w * (drama ? 0.048 : 0.075);
+  const boltY = y + h * (drama ? 0.10 : 0.17);
+  ctx.strokeStyle = `rgba(255,238,180,${(drama ? 0.26 : 0.20) * flash})`;
+  ctx.lineWidth = Math.max(4, h * (drama ? 0.02 : 0.016)); ctx.lineCap = 'round';
+  boltPath(ctx, boltX, boltY, h);
+  ctx.strokeStyle = `rgba(255,244,205,${0.9 * flash})`;
+  ctx.lineWidth = Math.max(1.6, h * (drama ? 0.006 : 0.005));
+  boltPath(ctx, boltX, boltY, h);
+  ctx.strokeStyle = `rgba(255,244,205,${0.65 * flash})`;
   ctx.beginPath();
-  ctx.moveTo(boltX + h * 0.02, y + h * 0.30);
-  ctx.lineTo(boltX + h * 0.075, y + h * 0.36);
-  ctx.lineTo(boltX + h * 0.055, y + h * 0.42);
+  ctx.moveTo(boltX + h * 0.02, boltY + h * 0.13);
+  ctx.lineTo(boltX + h * 0.085, boltY + h * 0.20);
+  ctx.lineTo(boltX + h * 0.06, boltY + h * 0.27);
   ctx.stroke();
+  if (drama) { // second fork reaching toward the shelf cloud
+    ctx.beginPath();
+    ctx.moveTo(boltX - h * 0.01, boltY + h * 0.07);
+    ctx.lineTo(boltX - h * 0.07, boltY + h * 0.13);
+    ctx.lineTo(boltX - h * 0.055, boltY + h * 0.20);
+    ctx.stroke();
+  }
   ctx.lineCap = 'butt';
 }
 
@@ -204,13 +221,13 @@ function boltPath(ctx, bx, by, h) {
 }
 
 // Slanted rain shaft under the shelf cloud, streaking down to the flats.
-function drawRainShaft(ctx, x, y, w, h, horizon, frontEdge, t) {
+function drawRainShaft(ctx, x, y, w, h, horizon, frontEdge, t, drama = false) {
   const topY = horizon - h * 0.06, botY = y + h;
   const slant = w * 0.075;
   const shaft = ctx.createLinearGradient(0, topY, 0, botY);
-  shaft.addColorStop(0, 'rgba(158,188,226,0.34)');
-  shaft.addColorStop(0.55, 'rgba(140,172,214,0.20)');
-  shaft.addColorStop(1, 'rgba(140,172,214,0.07)');
+  shaft.addColorStop(0, drama ? 'rgba(168,200,238,0.40)' : 'rgba(158,188,226,0.34)');
+  shaft.addColorStop(0.55, drama ? 'rgba(150,184,228,0.26)' : 'rgba(140,172,214,0.20)');
+  shaft.addColorStop(1, drama ? 'rgba(150,184,228,0.11)' : 'rgba(140,172,214,0.07)');
   ctx.fillStyle = shaft;
   ctx.beginPath();
   ctx.moveTo(frontEdge + w * 0.015, topY);
@@ -219,10 +236,10 @@ function drawRainShaft(ctx, x, y, w, h, horizon, frontEdge, t) {
   ctx.lineTo(frontEdge + w * 0.015 - slant, botY);
   ctx.closePath(); ctx.fill();
   // Wind-blown streaks inside the shaft.
-  ctx.strokeStyle = 'rgba(190,216,244,0.42)';
-  ctx.lineWidth = Math.max(1.1, h * 0.0035);
+  ctx.strokeStyle = drama ? 'rgba(205,228,250,0.40)' : 'rgba(190,216,244,0.42)';
+  ctx.lineWidth = Math.max(1.1, h * (drama ? 0.0038 : 0.0035));
   ctx.beginPath();
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < (drama ? 120 : 90); i++) {
     const f = ((i * 37) % 100) / 100;
     const rx = frontEdge + w * (0.02 + f * 0.18) - slant * ((i * 53) % 100) / 100;
     const ry = topY + ((i * 61 + t * 220) % Math.max(20, botY - topY));
@@ -384,14 +401,18 @@ function drawSaltFlats(ctx, x, y, w, h, horizon, flight, t) {
 
 // Destination strip ahead: narrow, far below, shrinking to its threshold at the
 // horizon — the plane is on approach at altitude, not parked on the tarmac.
-function drawRunway(ctx, x, y, w, h, horizon, flight) {
+function drawRunway(ctx, x, y, w, h, horizon, flight, cover = false) {
   const near = Math.max(0, (flight.progress - 0.55) / 0.45);
   if (near <= 0.02) return;
-  const cx = x + w * 0.5 - flight.lateral * w * 0.1;
-  const topY = horizon + h * 0.035, botY = y + h * 0.99;
-  const topW = w * (0.005 + near * 0.005), botW = w * (0.022 + near * 0.038);
-  const halfAt = (f) => topW + (botW - topW) * f;
-  const yAt = (f) => topY + (botY - topY) * Math.pow(f, 1.55);
+  // Cover: the strip converges to a near-point threshold on the horizon under
+  // the ring and widens hard toward the foreground — a runway in perspective,
+  // never a vertical road. Width follows the same curve as the dash spacing.
+  const cx = x + w * (cover ? 0.525 : 0.5) - flight.lateral * w * 0.1;
+  const topY = horizon + h * (cover ? 0.012 : 0.035), botY = y + h * 0.99;
+  const topW = cover ? w * 0.0022 : w * (0.005 + near * 0.005);
+  const botW = cover ? w * 0.072 : w * (0.022 + near * 0.038);
+  const halfAt = (f) => topW + (botW - topW) * Math.pow(f, cover ? 1.9 : 1);
+  const yAt = (f) => topY + (botY - topY) * Math.pow(f, cover ? 1.9 : 1.55);
   // Salt shoulder under the strip.
   ctx.fillStyle = 'rgba(38,58,74,0.9)';
   ctx.beginPath();
@@ -427,9 +448,10 @@ function drawRunway(ctx, x, y, w, h, horizon, flight) {
     const ry = yAt(f), rw = halfAt(f);
     const dashH = (yAt(Math.min(1, f + 0.05)) - ry) * 0.62;
     ctx.fillStyle = 'rgba(255,217,140,0.92)';
-    ctx.fillRect(cx - Math.max(1, rw * 0.045), ry, Math.max(2, rw * 0.09), Math.max(2, dashH));
+    const dashW = Math.max(2, rw * (cover ? 0.14 : 0.09));
+    ctx.fillRect(cx - dashW / 2, ry, dashW, Math.max(2, dashH));
     ctx.fillStyle = '#ffd98c';
-    const dot = Math.max(1.6, rw * 0.07);
+    const dot = Math.max(1.6, rw * (cover ? 0.09 : 0.07));
     ctx.beginPath(); ctx.arc(cx - rw - dot * 1.6, ry, dot, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(cx + rw + dot * 1.6, ry, dot, 0, Math.PI * 2); ctx.fill();
   }
@@ -444,18 +466,18 @@ function drawRunway(ctx, x, y, w, h, horizon, flight) {
   ctx.translate(cx, y + h * 0.945);
   ctx.scale(1, 0.42);
   ctx.fillStyle = 'rgba(248,242,230,0.88)';
-  ctx.font = `800 ${Math.max(11, h * 0.055)}px system-ui, sans-serif`;
+  ctx.font = `800 ${Math.max(11, h * (cover ? 0.075 : 0.055))}px system-ui, sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('18', 0, 0);
   ctx.restore();
 }
 
 // Target rings ahead, projected from route fraction, lateral offset and altitude.
-function drawRings(ctx, x, y, w, h, horizon, flight, t) {
+function drawRings(ctx, x, y, w, h, horizon, flight, t, cover = false) {
   const ahead = flight.rings.filter((r) => r.taken === null && r.at > flight.progress - 0.01);
   ahead.slice(0, 3).reverse().forEach((ring, idx) => {
     const dist = Math.max(0.012, ring.at - flight.progress);
-    const scale = Math.min(1.35, 0.06 / dist);
+    const scale = Math.min(1.35, 0.06 / dist) * (cover ? 1.28 : 1);
     // On the flight path between plane and threshold, lifted toward its altitude.
     const cx = x + w * (0.5 + (ring.lateral - flight.lateral) * 0.30);
     const cy = horizon - h * 0.115 - (ring.alt - flight.alt) / 30 * scale;

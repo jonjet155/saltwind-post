@@ -133,7 +133,7 @@ export function drawDamagePanel(ctx, x, y, w, h, flight, compact = false) {
     const v = flight.damage[part.key];
     const ry = y + 30 + i * rowH;
     txt(ctx, part.label, x + 12, ry, compact ? 12 : 13, INK, 700);
-    bar(ctx, x + 82, ry + 3, w - 150, 9, v / 100, healthColour(v));
+    bar(ctx, x + (compact ? 76 : 82), ry + 3, w - (compact ? 138 : 150), 9, v / 100, healthColour(v));
     txt(ctx, `${v}%`, x + w - 12, ry, compact ? 12 : 13, healthColour(v), 800, 'right');
     if (!compact && v < 75) txt(ctx, part.fail, x + 82, ry + 15, 10.5, ROSE, 600);
   });
@@ -187,10 +187,10 @@ export function drawDecisionCard(ctx, x, y, w, card, flight) {
     rr(ctx, x + 10, ry, w - 20, rowH - 8, 8); ctx.fill();
     ctx.fillStyle = GOLD; rr(ctx, x + 18, ry + 8, 26, 26, 6); ctx.fill();
     txt(ctx, opt.key, x + 31, ry + 12, 16, '#14202e', 800, 'center');
-    txt(ctx, opt.name, x + 54, ry + 6, 14.5, INK, 800);
+    txt(ctx, opt.name, x + 54, ry + 6, w < 380 ? 13.5 : 14.5, INK, 800);
     const price = `${opt.minutes ? `−${opt.minutes} min` : 'keeps clock'}${opt.credits ? ` · −${opt.credits} cr` : ''}`;
-    txt(ctx, price, x + w - 20, ry + 6, 13.5, opt.minutes || opt.credits ? GOLD : TEAL, 800, 'right');
-    wrapText(ctx, opt.consequence, x + 54, ry + 27, w - 78, 12, DIM, 15);
+    txt(ctx, price, x + w - 16, ry + 6, w < 380 ? 12.5 : 13.5, opt.minutes || opt.credits ? GOLD : TEAL, 800, 'right');
+    wrapText(ctx, opt.consequence, x + 54, ry + 27, w - 70, 12, DIM, 15);
   });
   return h;
 }
@@ -221,9 +221,10 @@ export function drawRadioLog(ctx, x, y, w, h, lines, radioDead) {
     return;
   }
   let ly = y + 30;
+  const narrow = w < 300;
   for (const line of lines.slice(-3)) {
     if (ly > y + h - 16) break;
     txt(ctx, '▸', x + 12, ly, 13, TEAL, 800);
-    ly = wrapText(ctx, line, x + 30, ly, w - 44, 12.5, INK, 15) + 5;
+    ly = wrapText(ctx, line, x + 30, ly, w - 42, narrow ? 11.5 : 12.5, INK, narrow ? 14 : 15) + 5;
   }
 }

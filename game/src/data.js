@@ -86,16 +86,43 @@ export const REFIT_SYSTEMS = [
   { key: 'hull',     label: 'Hull',     effect: 'armour',   unit: 'plate' },
   { key: 'prop',     label: 'Prop',     effect: 'climb',    unit: 'fpm'  },
 ];
-const TIER_NAMES = ['Salt-Scoured', 'Harbour', 'Pan-Forged', 'Duskline', 'Brineproof', 'Front-Runner',
-  'Lastlight', 'Charter', 'Gale-Tested', 'Saltwind', 'Cay-Master', 'Finale'];
+// 96 individually named refits: every system has its own 12-tier ladder of
+// real parts Tomas can bolt on, so the shop and campaign grid show content,
+// not filler. Names are unique across all 96.
+const REFIT_NAMES = {
+  engine: ['Salt-Scoured Block', 'Harbour Tune', 'Pan-Forged Pistons', 'Duskline Carburettor',
+    'Brineproof Ignition', 'Front-Runner Cam', 'Lastlight Turbo', 'Charter Supercharger',
+    'Gale-Tested Crank', 'Saltwind Injection', 'Cay-Master Turbine', 'Finale Powerplant'],
+  wing: ['Patched Canvas', 'Harbour Spar', 'Pan-Forged Ribs', 'Duskline Ailerons',
+    'Brineproof Skin', 'Front-Runner Flaps', 'Lastlight Winglets', 'Charter Laminar Wing',
+    'Gale-Tested Spar', 'Saltwind Slats', 'Cay-Master Flex Wing', 'Finale Wing'],
+  gear: ['Scoured Skids', 'Harbour Struts', 'Pan-Forged Oleo', 'Duskline Brakes',
+    'Brineproof Spats', 'Front-Runner Gear', 'Lastlight Dampers', 'Charter Tailwheel',
+    'Gale-Tested Bogies', 'Saltwind Suspension', 'Cay-Master Gear', 'Finale Undercarriage'],
+  radio: ['Copper Whisker', 'Harbour Crystal Set', 'Pan-Forged Aerial', 'Duskline Receiver',
+    'Brineproof Mast', 'Front-Runner Relay', 'Lastlight Beacon Set', 'Charter Longwave',
+    'Gale-Tested Transmitter', 'Saltwind Duplex', 'Cay-Master Array', 'Finale Tower Link'],
+  tank: ['Extra Jerry Cans', 'Harbour Bladder', 'Pan-Forged Sump', 'Duskline Wing Tanks',
+    'Brineproof Lines', 'Front-Runner Feed', 'Lastlight Reserve', 'Charter Long Tank',
+    'Gale-Tested Pumps', 'Saltwind Crossfeed', 'Cay-Master Capacity', 'Finale Endurance Tank'],
+  avionics: ['Brass Compass', 'Harbour Gyro', 'Pan-Forged HSI', 'Duskline Autopilot',
+    'Brineproof Pitot', 'Front-Runner Plotter', 'Lastlight Fixer', 'Charter Glass Panel',
+    'Gale-Tested Radar Alt', 'Saltwind Navigator', 'Cay-Master Suite', 'Finale Flight Deck'],
+  hull: ['Canvas Patches', 'Harbour Plating', 'Pan-Forged Frames', 'Duskline Armour',
+    'Brineproof Skinning', 'Front-Runner Keel', 'Lastlight Bulkheads', 'Charter Monocoque',
+    'Gale-Tested Longerons', 'Saltwind Shell', 'Cay-Master Hull', 'Finale Airframe'],
+  prop: ['Carved Wood Prop', 'Harbour Pitch', 'Pan-Forged Blades', 'Duskline Spinner',
+    'Brineproof Hub', 'Front-Runner Governor', 'Lastlight Feathering', 'Charter Constant-Speed',
+    'Gale-Tested Scimitar', 'Saltwind Composite', 'Cay-Master Prop', 'Finale Propeller'],
+};
 export const REFITS = [];
 for (const sys of REFIT_SYSTEMS) {
-  TIER_NAMES.forEach((tier, t) => {
+  REFIT_NAMES[sys.key].forEach((name, t) => {
     REFITS.push({
       id: `${sys.key}-${t + 1}`,
       system: sys.key,
       tier: t + 1,
-      name: `${tier} ${sys.label}`,
+      name,
       effect: sys.effect,
       value: (t + 1) * (sys.effect === 'fuel' ? 14 : sys.effect === 'climb' ? 26 : sys.effect === 'speed' ? 3 : 1),
       unit: sys.unit,
@@ -104,26 +131,37 @@ for (const sys of REFIT_SYSTEMS) {
   });
 }
 
-// 60 feats: 10 families × 6 grades, each checked against live campaign state.
+// 60 feats: 10 families × 6 marks, each checked against live campaign state.
+// Every feat carries its own name from the salt-courier world — no numbered
+// grades — while ids, stats and marks (hence unlock counts) stay as tuned.
 const FEAT_FAMILIES = [
-  ['Ring Runner',   'rings',      [6, 18, 36, 72, 108, 144]],
-  ['Sortie Hand',   'sorties',    [1, 4, 8, 14, 20, 24]],
-  ['Front Dodger',  'frontWins',  [1, 3, 6, 10, 15, 22]],
-  ['Soft Hands',    'softLandings', [1, 3, 6, 10, 16, 24]],
-  ['Punctual Post', 'onTime',     [1, 4, 8, 13, 18, 24]],
-  ['Refit Bench',   'refitsOwned', [1, 4, 10, 24, 48, 96]],
-  ['Salt Rich',     'credits',    [500, 1500, 3000, 6000, 10000, 16000]],
-  ['Day Keeper',    'daysFlown',  [1, 5, 10, 15, 20, 25]],
-  ['Clean Sheet',   'cleanSorties', [1, 2, 4, 7, 11, 16]],
-  ['Decision Maker', 'decisions', [1, 3, 6, 10, 15, 21]],
+  ['rings',        [6, 18, 36, 72, 108, 144],
+    ['First Thread', 'Salt Halo', 'Pan Skimmer', 'Ring Shepherd', 'Dusk Threader', 'All 144 Rings']],
+  ['sorties',      [1, 4, 8, 14, 20, 24],
+    ['First Postmark', 'Milk-Run Hand', 'Island Hopper', 'Ledger Runner', 'Night Mail Ace', 'Charter Courier']],
+  ['frontWins',    [1, 3, 6, 10, 15, 22],
+    ['Beat the Wall', 'Rain Dodger', 'Shelf Runner', 'Storm Threader', 'Front Outrunner', 'Bane of Fronts']],
+  ['softLandings', [1, 3, 6, 10, 16, 24],
+    ['Feather Touch', 'Soft on Salt', 'Gentle Gear', 'Pan Kisser', 'Silk Touchdown', 'Tomas Approved']],
+  ['onTime',       [1, 4, 8, 13, 18, 24],
+    ['On the Bell', 'Dusk Punctual', 'Minute Keeper', 'Clock Honest', 'Never Late', 'Postmark Pro']],
+  ['refitsOwned',  [1, 4, 10, 24, 48, 96],
+    ['Bench Hand', 'Spanner Friend', 'Refit Regular', 'Hangar Rat', 'Master Fitter', 'Bench Complete']],
+  ['credits',      [500, 1500, 3000, 6000, 10000, 16000],
+    ['Salt Pennies', 'Harbour Rich', 'Ledger Black', 'Credit Captain', 'Charter Rich', 'Salt Tycoon']],
+  ['daysFlown',    [1, 5, 10, 15, 20, 25],
+    ['Day One Done', 'Week of Dusk', 'Ten Dawns', 'Season Hand', 'Twenty Dusks', 'Full Season 25']],
+  ['cleanSorties', [1, 2, 4, 7, 11, 16],
+    ['Not a Scratch', 'Clean Airframe', 'Unmarked Wing', 'Pristine Post', 'Spotless Sortie', 'Never Scratched']],
+  ['decisions',    [1, 3, 6, 10, 15, 21],
+    ['First Price', 'Priced Choice', 'Minute Trader', 'Clock Gambler', 'Front Ledger', 'Charter Decider']],
 ];
-const GRADES = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 export const FEATS = [];
-for (const [family, stat, marks] of FEAT_FAMILIES) {
+for (const [stat, marks, names] of FEAT_FAMILIES) {
   marks.forEach((mark, g) => {
     FEATS.push({
       id: `${stat}-${g + 1}`,
-      name: `${family} ${GRADES[g]}`,
+      name: names[g],
       stat,
       mark,
       text: `${statLabel(stat)} ≥ ${mark}`,
