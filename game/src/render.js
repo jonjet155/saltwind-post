@@ -489,10 +489,14 @@ function drawRings(ctx, x, y, w, h, horizon, flight, t) {
   });
 }
 
-// The mail plane, chase view, shaded: fuselage, wing, tail, canopy, prop blur, stripe.
+// The mail plane from BEHIND and ABOVE (chase view): the tailplane and fin are
+// closest to the camera at the bottom of the frame, the fuselage tapers away
+// up-frame past the swept wing and canopy to a small nose and prop disc aimed
+// at the ring and the runway threshold. Nothing faces the viewer.
 export function drawPlane(ctx, cx, cy, s, roll, colour, t) {
   ctx.save();
   // Banked hard enough to read as a turn toward the ring, not level cruise.
+  // The bank also tilts the fuselage axis up-frame toward the ring.
   ctx.translate(cx, cy); ctx.rotate(roll * 0.85); ctx.scale(s, s);
 
   // Dusk rim glow on the sun side (left); the storm side stays cold and dark.
@@ -501,99 +505,156 @@ export function drawPlane(ctx, cx, cy, s, roll, colour, t) {
   rim.addColorStop(0.55, 'rgba(255,150,90,0.14)');
   rim.addColorStop(1, 'rgba(255,150,90,0)');
   ctx.fillStyle = rim;
-  ctx.beginPath(); ctx.ellipse(-30, 4, 185, 66, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-30, 0, 185, 78, 0, 0, Math.PI * 2); ctx.fill();
 
-  // Tailplane + fin (behind fuselage).
-  ctx.fillStyle = '#33415e';
-  poly(ctx, [[-16, -34], [16, -34], [58, -6], [52, 4], [14, -8], [-14, -8], [-52, 4], [-58, -6]]);
-  const fin = ctx.createLinearGradient(0, -86, 0, -30);
-  fin.addColorStop(0, colour); fin.addColorStop(1, '#33415e');
-  ctx.fillStyle = fin;
-  poly(ctx, [[-7, -30], [7, -30], [10, -84], [2, -92], [-9, -80]]);
-  ctx.fillStyle = '#f4ead8';
-  ctx.font = '800 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('SP', 0, -66);
+  // Propeller disc at the far nose: small, seen from behind-above as a pale
+  // blurred ellipse with two blade streaks — the far end of the airframe.
+  ctx.fillStyle = 'rgba(24,30,50,0.20)';
+  ctx.beginPath(); ctx.ellipse(0, -84, 38, 21, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(244,234,216,0.55)'; ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.ellipse(0, -84, 38, 21, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(24,30,48,0.50)'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-29, -95); ctx.lineTo(29, -73);
+  ctx.moveTo(-29, -73); ctx.lineTo(29, -95);
+  ctx.stroke();
+  ctx.lineCap = 'butt';
 
-  // Main wing in 3/4 light: sunlit top on the left, storm-dark on the right,
-  // with aileron hinge lines and a warm leading-edge rim.
-  const wingL = ctx.createLinearGradient(-168, -8, -20, 34);
-  wingL.addColorStop(0, '#5d6f96'); wingL.addColorStop(0.55, '#7d84a4'); wingL.addColorStop(1, '#4a5878');
+  // Main wing, topside to the camera, tips swept back toward the viewer:
+  // sunlit warm top on the left, storm-dark on the right, dark underside
+  // showing as a strip along each trailing edge.
+  const wingL = ctx.createLinearGradient(-170, 0, -24, 40);
+  wingL.addColorStop(0, '#8a7f96'); wingL.addColorStop(0.45, '#a08a7e'); wingL.addColorStop(1, '#5d5a74');
   ctx.fillStyle = wingL;
-  poly(ctx, [[-168, 16], [-30, -6], [-24, 16], [-150, 34]]);
-  const wingR = ctx.createLinearGradient(24, -6, 168, 30);
-  wingR.addColorStop(0, '#39496c'); wingR.addColorStop(0.6, '#27334f'); wingR.addColorStop(1, '#1a2338');
+  poly(ctx, [[-170, 20], [-28, -12], [-24, 28], [-150, 44]]);
+  const wingR = ctx.createLinearGradient(24, -12, 170, 40);
+  wingR.addColorStop(0, '#46536e'); wingR.addColorStop(0.6, '#2c3752'); wingR.addColorStop(1, '#1a2338');
   ctx.fillStyle = wingR;
-  poly(ctx, [[168, 16], [30, -6], [24, 16], [150, 34]]);
+  poly(ctx, [[170, 20], [28, -12], [24, 28], [150, 44]]);
+  ctx.fillStyle = '#121a2c';
+  poly(ctx, [[-150, 44], [-24, 28], [-24, 36], [-145, 52]]);
+  poly(ctx, [[150, 44], [24, 28], [24, 36], [145, 52]]);
   ctx.strokeStyle = 'rgba(16,22,38,0.55)'; ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(-158, 24); ctx.lineTo(-34, 4);
-  ctx.moveTo(158, 24); ctx.lineTo(34, 4);
-  ctx.moveTo(-96, 2); ctx.lineTo(-88, 26);
-  ctx.moveTo(96, 2); ctx.lineTo(88, 26);
+  ctx.moveTo(-156, 34); ctx.lineTo(-34, 14);
+  ctx.moveTo(156, 34); ctx.lineTo(34, 14);
+  ctx.moveTo(-98, 2); ctx.lineTo(-92, 36);
+  ctx.moveTo(98, 2); ctx.lineTo(92, 36);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,183,110,0.85)'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(-168, 16); ctx.lineTo(-30, -6); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,183,110,0.30)';
-  ctx.beginPath(); ctx.moveTo(30, -6); ctx.lineTo(168, 16); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,183,110,0.9)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-170, 20); ctx.lineTo(-28, -12); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,183,110,0.32)';
+  ctx.beginPath(); ctx.moveTo(28, -12); ctx.lineTo(170, 20); ctx.stroke();
   ctx.fillStyle = colour;
-  poly(ctx, [[-168, 16], [-146, 12], [-132, 29], [-150, 34]]);
-  poly(ctx, [[168, 16], [146, 12], [132, 29], [150, 34]]);
-  ctx.fillStyle = '#ff5a4e'; ctx.beginPath(); ctx.arc(-166, 18, 4.5, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#57e389'; ctx.beginPath(); ctx.arc(166, 18, 4.5, 0, Math.PI * 2); ctx.fill();
-  if (Math.sin(t * 6) > 0.6) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, -90, 3.6, 0, Math.PI * 2); ctx.fill(); }
+  poly(ctx, [[-170, 20], [-147, 15], [-135, 38], [-150, 44]]);
+  poly(ctx, [[170, 20], [147, 15], [135, 38], [150, 44]]);
+  ctx.fillStyle = '#ff5a4e'; ctx.beginPath(); ctx.arc(-168, 23, 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#57e389'; ctx.beginPath(); ctx.arc(168, 23, 4.5, 0, Math.PI * 2); ctx.fill();
 
-  // Fuselage: 3/4 shading — warm sunlit flank on the left rolling into a cold
-  // storm-side shadow on the right, so the body reads round, not flat.
-  const body = ctx.createLinearGradient(-38, 0, 38, 0);
-  body.addColorStop(0, '#fff1d6'); body.addColorStop(0.38, '#e3cda9');
-  body.addColorStop(0.68, '#9a8874'); body.addColorStop(0.88, '#5d554e'); body.addColorStop(1, '#3e3a40');
+  // Fixed gear hanging below the wing roots, spats seen from behind.
+  ctx.strokeStyle = '#232b40'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(-22, 26); ctx.lineTo(-40, 56); ctx.moveTo(22, 26); ctx.lineTo(40, 56); ctx.stroke();
+  ctx.fillStyle = '#161f33';
+  ellipse(ctx, -41, 61, 9, 13); ellipse(ctx, 41, 61, 9, 13);
+  ctx.fillStyle = 'rgba(255,183,110,0.35)';
+  ellipse(ctx, -44, 58, 3, 8);
+
+  // Fuselage from above: broad at the tail (near), tapering all the way to
+  // the small nose up-frame. Warm sunlit spine rolling into cold flanks.
+  const body = ctx.createLinearGradient(-34, 0, 34, 0);
+  body.addColorStop(0, '#8a7460'); body.addColorStop(0.30, '#e8cfa6');
+  body.addColorStop(0.52, '#c9ab84'); body.addColorStop(0.80, '#6e5f58'); body.addColorStop(1, '#3e3a40');
   ctx.fillStyle = body;
   ctx.beginPath();
-  ctx.moveTo(0, -44);
-  ctx.bezierCurveTo(30, -40, 38, -8, 34, 22);
-  ctx.bezierCurveTo(30, 44, 16, 54, 0, 54);
-  ctx.bezierCurveTo(-16, 54, -30, 44, -34, 22);
-  ctx.bezierCurveTo(-38, -8, -30, -40, 0, -44);
+  ctx.moveTo(0, -92);
+  ctx.bezierCurveTo(13, -86, 20, -58, 24, -32);
+  ctx.bezierCurveTo(30, -4, 33, 26, 30, 54);
+  ctx.bezierCurveTo(27, 76, 16, 88, 0, 89);
+  ctx.bezierCurveTo(-16, 88, -27, 76, -30, 54);
+  ctx.bezierCurveTo(-33, 26, -30, -4, -24, -32);
+  ctx.bezierCurveTo(-20, -58, -13, -86, 0, -92);
   ctx.closePath(); ctx.fill();
-  // Sun-side highlight running down the flank.
-  ctx.fillStyle = 'rgba(255,236,200,0.34)';
-  ctx.beginPath(); ctx.ellipse(-19, 2, 8, 38, 0.10, 0, Math.PI * 2); ctx.fill();
-  // Mail cheatline + envelope roundel.
+  // Sunlit spine highlight running the length of the back.
+  ctx.fillStyle = 'rgba(255,236,200,0.38)';
+  ctx.beginPath(); ctx.ellipse(-7, -2, 8, 64, 0.03, 0, Math.PI * 2); ctx.fill();
+  // Mail cheatlines along both flanks, converging with the taper.
   ctx.fillStyle = colour;
-  ctx.beginPath();
-  ctx.moveTo(-35, 8); ctx.quadraticCurveTo(0, 20, 35, 8);
-  ctx.lineTo(33, 22); ctx.quadraticCurveTo(0, 34, -33, 22);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#1d2740';
-  rr(ctx, -13, 24, 26, 17, 3); ctx.fill();
-  ctx.strokeStyle = '#f4ead8'; ctx.lineWidth = 1.8;
-  ctx.beginPath(); ctx.moveTo(-13, 26); ctx.lineTo(0, 35); ctx.lineTo(13, 26); ctx.stroke();
+  poly(ctx, [[-25, -30], [-31, 12], [-29, 54], [-21, 76], [-15, 71], [-21, 18], [-19, -27]]);
+  poly(ctx, [[25, -30], [31, 12], [29, 54], [21, 76], [15, 71], [21, 18], [19, -27]]);
+  ctx.fillStyle = 'rgba(10,15,30,0.35)';
+  poly(ctx, [[25, -30], [31, 12], [29, 54], [21, 76], [15, 71], [21, 18], [19, -27]]);
 
-  // Glass canopy with dusk reflection.
-  const glass = ctx.createLinearGradient(-20, -46, 22, -6);
+  // Canopy bubble seen from behind-above, well forward on the taper.
+  const glass = ctx.createLinearGradient(-16, -66, 18, -12);
   glass.addColorStop(0, '#ffe2ae'); glass.addColorStop(0.4, '#7fb6c9'); glass.addColorStop(1, '#22364f');
   ctx.fillStyle = glass;
   ctx.beginPath();
-  ctx.moveTo(0, -46);
-  ctx.bezierCurveTo(19, -44, 24, -26, 21, -10);
-  ctx.quadraticCurveTo(0, -2, -21, -10);
-  ctx.bezierCurveTo(-24, -26, -19, -44, 0, -46);
+  ctx.moveTo(0, -68);
+  ctx.bezierCurveTo(15, -64, 19, -44, 17, -26);
+  ctx.quadraticCurveTo(0, -14, -17, -26);
+  ctx.bezierCurveTo(-19, -44, -15, -64, 0, -68);
   ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(20,28,46,0.8)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = 'rgba(20,28,46,0.85)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-16, -50); ctx.quadraticCurveTo(0, -43, 16, -50);
+  ctx.moveTo(-17, -30); ctx.quadraticCurveTo(0, -23, 17, -30);
+  ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  ctx.beginPath(); ctx.ellipse(-8, -34, 6, 11, 0.4, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-7, -52, 5, 12, 0.25, 0, Math.PI * 2); ctx.fill();
 
-  // Propeller blur at the nose (seen edge-on from behind, a shimmering arc).
-  ctx.strokeStyle = 'rgba(240,230,210,0.35)'; ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.arc(0, 40, 30, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
-  ctx.strokeStyle = 'rgba(240,230,210,0.18)';
-  ctx.beginPath(); ctx.arc(0, 40, 38, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
+  // Engine cowl + spinner at the far nose, inside the prop disc.
+  ctx.fillStyle = colour;
+  ctx.beginPath(); ctx.ellipse(0, -83, 13, 12, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(10,15,30,0.35)';
+  ctx.beginPath(); ctx.ellipse(5, -83, 8, 12, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f4ead8';
+  ctx.beginPath(); ctx.arc(0, -86, 5, 0, Math.PI * 2); ctx.fill();
 
-  // Fixed gear legs + spats.
-  ctx.strokeStyle = '#2b3247'; ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.moveTo(-20, 40); ctx.lineTo(-30, 66); ctx.moveTo(20, 40); ctx.lineTo(30, 66); ctx.stroke();
+  // Horizontal stabilizer: nearest flying surface, broad across the tail
+  // at the bottom of the frame, tips swept toward the camera.
+  const stab = ctx.createLinearGradient(-86, 60, 86, 90);
+  stab.addColorStop(0, '#7d6f80'); stab.addColorStop(0.42, '#5d5878'); stab.addColorStop(1, '#232e47');
+  ctx.fillStyle = stab;
+  poly(ctx, [[-86, 74], [-15, 56], [15, 56], [86, 74], [74, 92], [12, 79], [-12, 79], [-74, 92]]);
+  ctx.fillStyle = '#10182a';
+  poly(ctx, [[-74, 92], [-12, 79], [12, 79], [74, 92], [70, 97], [10, 85], [-10, 85], [-70, 97]]);
+  ctx.strokeStyle = 'rgba(255,183,110,0.75)'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(-86, 74); ctx.lineTo(-15, 56); ctx.stroke();
+  ctx.strokeStyle = 'rgba(16,22,38,0.6)'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-78, 84); ctx.lineTo(-16, 68);
+  ctx.moveTo(78, 84); ctx.lineTo(16, 68);
+  ctx.stroke();
+  ctx.fillStyle = colour;
+  poly(ctx, [[-86, 74], [-68, 69], [-62, 86], [-74, 92]]);
+  poly(ctx, [[86, 74], [68, 69], [62, 86], [74, 92]]);
+
+  // Vertical fin in the immediate foreground, occluding the rear fuselage:
+  // its broad side (mail livery, SP + envelope) is the closest thing to the
+  // camera, with a dark thickness edge on the storm side.
+  ctx.fillStyle = '#1c2740';
+  poly(ctx, [[4, 84], [14, 46], [10, 18], [3, 12]]);
+  const fin = ctx.createLinearGradient(0, 10, 0, 84);
+  fin.addColorStop(0, colour); fin.addColorStop(0.65, colour); fin.addColorStop(1, '#2c3a58');
+  ctx.fillStyle = fin;
+  ctx.beginPath();
+  ctx.moveTo(-10, 84);
+  ctx.lineTo(-13, 30);
+  ctx.quadraticCurveTo(-12, 13, -3, 11);
+  ctx.quadraticCurveTo(7, 12, 10, 20);
+  ctx.lineTo(13, 48);
+  ctx.lineTo(7, 84);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,183,110,0.8)'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(-13, 30); ctx.quadraticCurveTo(-12, 13, -3, 11); ctx.stroke();
+  ctx.fillStyle = '#f4ead8';
+  ctx.font = '800 14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('SP', -1, 38);
   ctx.fillStyle = '#1d2740';
-  ellipse(ctx, -31, 70, 9, 13); ellipse(ctx, 31, 70, 9, 13);
+  rr(ctx, -10, 52, 19, 13, 2.5); ctx.fill();
+  ctx.strokeStyle = '#f4ead8'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(-10, 54); ctx.lineTo(-0.5, 61); ctx.lineTo(9, 54); ctx.stroke();
+  if (Math.sin(t * 6) > 0.6) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-3, 10, 3.6, 0, Math.PI * 2); ctx.fill(); }
 
   ctx.restore();
 }
