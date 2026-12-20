@@ -211,20 +211,23 @@ function drawFlightScreen(t) {
 function drawCockpitScreen(t) {
   ctx.fillStyle = '#0a101f'; ctx.fillRect(0, 0, W, H);
   drawTopBar(t);
-  drawScene(ctx, 16, 76, 1248, 192, { ...flight, progress: Math.min(flight.progress, 0.35) }, t, { radius: 10, planeScale: 1.75 });
+  // Taller, deeper live window: destination strip + lamps ahead, front wall
+  // and rain in the east, salt pans below, plane large between them.
+  drawScene(ctx, 16, 76, 1248, 232, flight, t,
+    { radius: 10, cockpit: true, planeScale: 1.65, planeX: 0.44 + flight.lateral * 0.1, planeY: 0.42 });
   panel(ctx, 16, 76, 392, 34);
   txt(ctx, `LIVE WINDOW — ${ISLANDS[flight.sortie.from].name.toUpperCase()} PANS, FRONT EAST`, 28, 86, 13, INK, 800);
 
-  const ry = 278, rh = 212;
+  const ry = 316, rh = 174;
   drawPFD(ctx, 16, ry, 220, rh, flight);
   drawHSI(ctx, 246, ry, 220, rh, flight);
   drawTape(ctx, 476, ry, 88, rh, flight.speed, 'kt', 20, 'SPD');
   drawTape(ctx, 574, ry, 88, rh, flight.alt, 'ft', 200, 'ALT');
   panel(ctx, 672, ry, 216, rh, 'ENGINE · SYSTEMS');
-  drawGauge(ctx, 726, ry + 64, 38, flight.throttle, 'RPM %', String(Math.round(flight.throttle * 100)), GOLD);
-  drawGauge(ctx, 834, ry + 64, 38, flight.fuel / flight.stats.fuelCap, 'FUEL L', String(Math.round(flight.fuel)), TEAL);
-  drawGauge(ctx, 726, ry + 152, 38, 0.55 + flight.throttle * 0.35, 'EGT °C', String(Math.round(620 + flight.throttle * 260)), ROSE);
-  drawGauge(ctx, 834, ry + 152, 38, flight.damage.engine / 100, 'ENGINE %', String(flight.damage.engine), flight.damage.engine >= 75 ? TEAL : GOLD);
+  drawGauge(ctx, 726, ry + 54, 33, flight.throttle, 'RPM %', String(Math.round(flight.throttle * 100)), GOLD);
+  drawGauge(ctx, 834, ry + 54, 33, flight.fuel / flight.stats.fuelCap, 'FUEL L', String(Math.round(flight.fuel)), TEAL);
+  drawGauge(ctx, 726, ry + 128, 33, 0.55 + flight.throttle * 0.35, 'EGT °C', String(Math.round(620 + flight.throttle * 260)), ROSE);
+  drawGauge(ctx, 834, ry + 128, 33, flight.damage.engine / 100, 'ENGINE %', String(flight.damage.engine), flight.damage.engine >= 75 ? TEAL : GOLD);
   drawDamagePanel(ctx, 898, ry, 366, rh, flight, false);
 
   drawTurnaround(ctx, 16, 498, 756, turnaroundOptions(flight), flight);

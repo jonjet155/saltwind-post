@@ -8,9 +8,26 @@ import { featUnlocked } from './campaign.js';
 import { wrapText } from './cockpit.js';
 
 export function drawTraceGraph(ctx, x, y, w, h, flight) {
-  panel(ctx, x, y, w, h, 'ALTITUDE + FUEL OVER TIME');
+  panel(ctx, x, y, w, h, 'ALTITUDE + FUEL — RINGS, FRONT EDGE, DECISION');
   const gx = x + 44, gy = y + 34, gw = w - 64, gh = h - 66;
   ctx.fillStyle = '#101a30'; rr(ctx, gx, gy, gw, gh, 6); ctx.fill();
+  const trace = flight.trace.length > 1 ? flight.trace : synthTrace(flight);
+  const tMax = Math.max(...trace.map((p) => p.t), 1);
+  const pxAt = (f) => gx + f * gw;
+  const altAt = (f) => {
+    const p = trace[Math.max(0, Math.min(trace.length - 1, Math.round(f * (trace.length - 1))))];
+    return gy + gh - Math.min(1, p.alt / 4000) * gh;
+  };
+  // Front-wind zone: the shaded stretch where the shear lived, named on the chart.
+  const front0 = 0.66, front1 = 0.88;
+  ctx.fillStyle = 'rgba(232,140,160,0.14)';
+  ctx.fillRect(pxAt(front0), gy, pxAt(front1) - pxAt(front0), gh);
+  ctx.strokeStyle = 'rgba(232,140,160,0.55)'; ctx.lineWidth = 1.2;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  ctx.moveTo(pxAt(front0), gy); ctx.lineTo(pxAt(front0), gy + gh);
+  ctx.moveTo(pxAt(front1), gy); ctx.lineTo(pxAt(front1), gy + gh);
+  ctx.stroke(); ctx.setLineDash([]);
   ctx.strokeStyle = 'rgba(184,196,212,0.25)'; ctx.lineWidth = 1;
   ctx.font = '600 10px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
   for (let i = 0; i <= 4; i++) {
@@ -18,8 +35,11 @@ export function drawTraceGraph(ctx, x, y, w, h, flight) {
     ctx.beginPath(); ctx.moveTo(gx, ly); ctx.lineTo(gx + gw, ly); ctx.stroke();
     ctx.fillStyle = DIM; ctx.fillText(String(i * 1000), gx - 6, ly);
   }
-  const trace = flight.trace.length > 1 ? flight.trace : synthTrace(flight);
-  const tMax = Math.max(...trace.map((p) => p.t), 1);
+  // Faint verticals at each ring so the curve reads as six judged moments.
+  ctx.strokeStyle = 'rgba(127,212,193,0.20)';
+  flight.rings.forEach((ring) => {
+    ctx.beginPath(); ctx.moveTo(pxAt(ring.at), gy); ctx.lineTo(pxAt(ring.at), gy + gh); ctx.stroke();
+  });
   const plot = (get, max, colour, fill) => {
     ctx.beginPath();
     trace.forEach((p, i) => {
@@ -35,6 +55,35 @@ export function drawTraceGraph(ctx, x, y, w, h, flight) {
   };
   plot((p) => p.alt, 4000, GOLD, 'rgba(242,176,78,0.16)');
   plot((p) => p.fuel, flight.stats.fuelCap, TEAL, null);
+  // Numbered ring points ON the altitude curve — where each ring was threaded.
+  flight.rings.forEach((ring, i) => {
+    const px = pxAt(ring.at), py = altAt(ring.at);
+    ctx.fillStyle = ring.taken ? TEAL : ROSE;
+    ctx.beginPath(); ctx.arc(px, py, 10.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#0d1424'; ctx.lineWidth = 1.6; ctx.stroke();
+    txt(ctx, String(i + 1), px, py - 7, 12.5, '#14202e', 800, 'center');
+  });
+  txt(ctx, 'rings threaded 1–6', pxAt(0.14), altAt(0.14) - 30, 11, TEAL, 800, 'center');
+  // The priced decision, pinned to the curve inside the front zone, with its bill.
+  const decF = 0.76, decX = pxAt(decF), decY = altAt(decF);
+  ctx.fillStyle = ROSE;
+  ctx.beginPath();
+  ctx.moveTo(decX, decY - 10); ctx.lineTo(decX + 8, decY); ctx.lineTo(decX, decY + 10); ctx.lineTo(decX - 8, decY);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#0d1424'; ctx.lineWidth = 1.6; ctx.stroke();
+  const callW = 308, callX = gx + gw - callW - 6, callY = gy + 8;
+  ctx.strokeStyle = 'rgba(232,140,160,0.8)'; ctx.lineWidth = 1.6;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.moveTo(callX + callW * 0.62, callY + 40); ctx.lineTo(decX, decY - 12); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(32,18,34,0.94)';
+  rr(ctx, callX, callY, callW, 40, 8); ctx.fill();
+  ctx.strokeStyle = ROSE; ctx.lineWidth = 1.4; ctx.stroke();
+  txt(ctx, '◆ Push through front edge — kept 0:47', callX + 12, callY + 4, 13.5, INK, 800);
+  txt(ctx, 'shear bill: wing −12% · radio frayed to 63%', callX + 12, callY + 22, 12.5, ROSE, 700);
+  txt(ctx, 'FRONT EDGE · shear zone', (pxAt(front0) + pxAt(front1)) / 2, gy + gh - 20, 12, ROSE, 800, 'center');
+  // Touchdown: the clock that was beaten, at the end of the trace.
+  txt(ctx, 'touchdown · beat front by 0:47 ▸', gx + gw - 6, gy + gh - 38, 11.5, GOLD, 800, 'right');
   // Ring markers along the time axis.
   flight.rings.forEach((ring, i) => {
     const px = gx + ring.at * gw;
@@ -43,7 +92,7 @@ export function drawTraceGraph(ctx, x, y, w, h, flight) {
     txt(ctx, String(i + 1), px, gy + gh + 7, 9.5, '#14202e', 800, 'center');
   });
   txt(ctx, '— altitude (ft)', gx + 8, gy + 6, 11.5, GOLD, 700);
-  txt(ctx, '— fuel (full = top)', gx + 118, gy + 6, 11.5, TEAL, 700);
+  txt(ctx, '— fuel', gx + 118, gy + 6, 11.5, TEAL, 700);
   txt(ctx, 'rings 1–6', gx + gw - 4, gy + gh + 6, 10.5, DIM, 600, 'right');
 }
 

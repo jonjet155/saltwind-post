@@ -135,7 +135,7 @@ export function drawDamagePanel(ctx, x, y, w, h, flight, compact = false) {
     txt(ctx, part.label, x + 12, ry, compact ? 12 : 13, INK, 700);
     bar(ctx, x + (compact ? 76 : 82), ry + 3, w - (compact ? 138 : 150), 9, v / 100, healthColour(v));
     txt(ctx, `${v}%`, x + w - 12, ry, compact ? 12 : 13, healthColour(v), 800, 'right');
-    if (!compact && v < 75) txt(ctx, part.fail, x + 82, ry + 15, 10.5, ROSE, 600);
+    if (!compact && v < 75) txt(ctx, part.fail, x + 82, ry + (h < 190 ? 13 : 15), h < 190 ? 9.5 : 10.5, ROSE, 600);
   });
 }
 

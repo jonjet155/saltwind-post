@@ -58,10 +58,10 @@ export function drawScene(ctx, x, y, w, h, flight, t, opts = {}) {
   // Cover composition (opts.cover, flight screen only): horizon a touch higher
   // so the runway can converge properly, front wall pushed into the open
   // frame right of the ring where its rain and lightning read dramatically.
-  const horizon = y + h * (opts.cover ? 0.40 : 0.44);
+  const horizon = y + h * (opts.cover || opts.cockpit ? 0.40 : 0.44);
   // Front edge sits right of centre so the wall, its rain shaft and the lightning
   // stay visible in the open frame; turbulence pushes it further into the picture.
-  const frontEdge = x + w * ((opts.cover ? 0.635 : 0.60) - flight.turbulence * 0.05);
+  const frontEdge = x + w * ((opts.cover ? 0.635 : opts.cockpit ? 0.62 : 0.60) - flight.turbulence * 0.05);
 
   const sky = ctx.createLinearGradient(0, y, 0, horizon);
   sky.addColorStop(0, '#1b2450'); sky.addColorStop(0.45, '#5b3a6e');
@@ -110,7 +110,7 @@ export function drawScene(ctx, x, y, w, h, flight, t, opts = {}) {
 
   drawIslandsAndPans(ctx, x, y, w, h, horizon, flight, t);
   drawSaltFlats(ctx, x, y, w, h, horizon, flight, t);
-  drawRunway(ctx, x, y, w, h, horizon, flight, opts.cover);
+  drawRunway(ctx, x, y, w, h, horizon, flight, opts.cover, opts.cockpit);
   drawRainShaft(ctx, x, y, w, h, horizon, frontEdge, t, opts.cover);
   // On the cover the ring ahead is drawn after the plane: it hangs in front
   // of the nose, whole and unoccluded by wing or fuselage.
@@ -133,7 +133,53 @@ export function drawScene(ctx, x, y, w, h, flight, t, opts = {}) {
     drawPlane(ctx, px, py, planeScale, flight.roll, flight.plane.colour, t);
   }
   if (opts.cover) drawRings(ctx, x, y, w, h, horizon, flight, t, true);
+  if (opts.cockpit) drawCockpitWindowLabels(ctx, x, y, w, h, horizon, frontEdge, flight);
   ctx.restore();
+}
+
+// Cockpit live-window annotations: name what the pilot is looking at — the
+// destination strip with its lamps lit, the front wall eating the east, and
+// the salt pans sliding underneath — with leader lines, never covering the
+// plane. A slim window frame (pillars + sill lights) sells "through glass".
+function drawCockpitWindowLabels(ctx, x, y, w, h, horizon, frontEdge, flight) {
+  const chip = (cx, cy, label, colour, align = 'left') => {
+    ctx.font = '800 13.5px system-ui, sans-serif';
+    const tw = ctx.measureText(label).width;
+    const bx = align === 'right' ? cx - tw - 20 : cx;
+    ctx.fillStyle = 'rgba(10,16,30,0.78)';
+    rr(ctx, bx, cy, tw + 22, 27, 7); ctx.fill();
+    ctx.strokeStyle = colour; ctx.lineWidth = 1.2; ctx.stroke();
+    txt(ctx, label, bx + 11, cy + 6, 13.5, colour, 800);
+    return { bx, by: cy, bw: tw + 22 };
+  };
+  const leader = (x0, y0, x1, y1, colour) => {
+    ctx.strokeStyle = colour; ctx.lineWidth = 1.6;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = colour;
+    ctx.beginPath(); ctx.arc(x1, y1, 3.4, 0, Math.PI * 2); ctx.fill();
+  };
+  // Front wall owns the east: label it inside the dark, clear of the plane.
+  chip(x + w - 30, y + 14, 'FRONT WALL · rain + shear → east', ROSE, 'right');
+  // Destination strip ahead, lamps lit, leader to the threshold lights.
+  const stripX = x + w * 0.5 - flight.lateral * w * 0.1;
+  const strip = chip(x + 28, y + h - 40, 'LASTLIGHT CAY 18 · strip lamps lit', GOLD);
+  leader(strip.bx + strip.bw, strip.by + 8, stripX - w * 0.045, y + h - 26, GOLD);
+  // Salt pans below-left, so the terrain has a name at thumbnail size.
+  chip(x + 28, y + h - 76, 'Pellmarsh salt pans below', TEAL);
+  // Window frame: dark pillars either side and a sill with three lit telltales.
+  const pillar = ctx.createLinearGradient(x, 0, x + 26, 0);
+  pillar.addColorStop(0, 'rgba(6,10,20,0.92)'); pillar.addColorStop(1, 'rgba(6,10,20,0)');
+  ctx.fillStyle = pillar; ctx.fillRect(x, y, 26, h);
+  const pillarR = ctx.createLinearGradient(x + w, 0, x + w - 26, 0);
+  pillarR.addColorStop(0, 'rgba(6,10,20,0.92)'); pillarR.addColorStop(1, 'rgba(6,10,20,0)');
+  ctx.fillStyle = pillarR; ctx.fillRect(x + w - 26, y, 26, h);
+  ctx.fillStyle = 'rgba(6,10,20,0.85)'; ctx.fillRect(x, y + h - 9, w, 9);
+  [TEAL, GOLD, ROSE].forEach((c, i) => {
+    ctx.fillStyle = c;
+    ctx.beginPath(); ctx.arc(x + w - 66 + i * 20, y + h - 4.5, 2.6, 0, Math.PI * 2); ctx.fill();
+  });
 }
 
 // The weather front: towering dark wall with a sun-lit rim, shelf cloud and
@@ -401,7 +447,7 @@ function drawSaltFlats(ctx, x, y, w, h, horizon, flight, t) {
 
 // Destination strip ahead: narrow, far below, shrinking to its threshold at the
 // horizon — the plane is on approach at altitude, not parked on the tarmac.
-function drawRunway(ctx, x, y, w, h, horizon, flight, cover = false) {
+function drawRunway(ctx, x, y, w, h, horizon, flight, cover = false, cockpit = false) {
   const near = Math.max(0, (flight.progress - 0.55) / 0.45);
   if (near <= 0.02) return;
   // Cover: the strip converges to a near-point threshold on the horizon under
@@ -409,8 +455,8 @@ function drawRunway(ctx, x, y, w, h, horizon, flight, cover = false) {
   // never a vertical road. Width follows the same curve as the dash spacing.
   const cx = x + w * (cover ? 0.525 : 0.5) - flight.lateral * w * 0.1;
   const topY = horizon + h * (cover ? 0.012 : 0.035), botY = y + h * 0.99;
-  const topW = cover ? w * 0.0022 : w * (0.005 + near * 0.005);
-  const botW = cover ? w * 0.072 : w * (0.022 + near * 0.038);
+  const topW = cover ? w * 0.0022 : cockpit ? w * 0.009 : w * (0.005 + near * 0.005);
+  const botW = cover ? w * 0.072 : cockpit ? w * 0.082 : w * (0.022 + near * 0.038);
   const halfAt = (f) => topW + (botW - topW) * Math.pow(f, cover ? 1.9 : 1);
   const yAt = (f) => topY + (botY - topY) * Math.pow(f, cover ? 1.9 : 1.55);
   // Salt shoulder under the strip.
@@ -451,7 +497,7 @@ function drawRunway(ctx, x, y, w, h, horizon, flight, cover = false) {
     const dashW = Math.max(2, rw * (cover ? 0.14 : 0.09));
     ctx.fillRect(cx - dashW / 2, ry, dashW, Math.max(2, dashH));
     ctx.fillStyle = '#ffd98c';
-    const dot = Math.max(1.6, rw * (cover ? 0.09 : 0.07));
+    const dot = Math.max(1.6, rw * (cover ? 0.09 : cockpit ? 0.14 : 0.07));
     ctx.beginPath(); ctx.arc(cx - rw - dot * 1.6, ry, dot, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(cx + rw + dot * 1.6, ry, dot, 0, Math.PI * 2); ctx.fill();
   }
