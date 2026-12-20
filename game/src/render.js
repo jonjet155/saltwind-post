@@ -119,11 +119,11 @@ export function drawScene(ctx, x, y, w, h, flight, t, opts = {}) {
     // between plane and shadow is what sells 1,860 ft.
     ctx.fillStyle = 'rgba(8,12,24,0.38)';
     ctx.beginPath();
-    ctx.ellipse(px + w * 0.055, y + h * 0.905, w * 0.105, h * 0.032, -0.06, 0, Math.PI * 2);
+    ctx.ellipse(px + w * 0.055, y + h * 0.905, w * 0.13, h * 0.028, -0.06, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = 'rgba(8,12,24,0.30)';
     ctx.beginPath();
-    ctx.ellipse(px + w * 0.055, y + h * 0.905, w * 0.045, h * 0.05, 0, 0, Math.PI * 2);
+    ctx.ellipse(px + w * 0.055, y + h * 0.905, w * 0.06, h * 0.038, -0.35, 0, Math.PI * 2);
     ctx.fill();
     drawPlane(ctx, px, py, planeScale, flight.roll, flight.plane.colour, t);
   }
@@ -489,172 +489,181 @@ function drawRings(ctx, x, y, w, h, horizon, flight, t) {
   });
 }
 
-// The mail plane from BEHIND and ABOVE (chase view): the tailplane and fin are
-// closest to the camera at the bottom of the frame, the fuselage tapers away
-// up-frame past the swept wing and canopy to a small nose and prop disc aimed
-// at the ring and the runway threshold. Nothing faces the viewer.
+// The mail plane in a LOW rear chase view, flying away toward the ring: the
+// camera sits behind and only just above the tail, so the fuselage is heavily
+// foreshortened into a short, shallow diagonal (tail low-left and near, small
+// canopy and nose up-right on the horizon line, aimed into the ring) while the
+// wingspan dominates the frame, spread wide left-right with a light bank
+// toward the ring. The fin and tailplane are the nearest surfaces, low in the
+// frame; nothing faces the viewer and nothing stands vertical.
 export function drawPlane(ctx, cx, cy, s, roll, colour, t) {
   ctx.save();
-  // Banked hard enough to read as a turn toward the ring, not level cruise.
-  // The bank also tilts the fuselage axis up-frame toward the ring.
-  ctx.translate(cx, cy); ctx.rotate(roll * 0.85); ctx.scale(s, s);
+  // Light bank toward the ring (~15 degrees at the screenshot roll), so the
+  // wing stays near-horizontal instead of tipping into a steep diagonal.
+  const bank = Math.max(-0.45, Math.min(0.45, roll * 1.45));
+  ctx.translate(cx, cy); ctx.rotate(bank); ctx.scale(s, s);
 
   // Dusk rim glow on the sun side (left); the storm side stays cold and dark.
-  const rim = ctx.createRadialGradient(-70, -10, 10, -70, -10, 190);
+  const rim = ctx.createRadialGradient(-80, -6, 10, -80, -6, 210);
   rim.addColorStop(0, 'rgba(255,176,102,0.34)');
   rim.addColorStop(0.55, 'rgba(255,150,90,0.14)');
   rim.addColorStop(1, 'rgba(255,150,90,0)');
   ctx.fillStyle = rim;
-  ctx.beginPath(); ctx.ellipse(-30, 0, 185, 78, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-24, 2, 205, 72, 0, 0, Math.PI * 2); ctx.fill();
 
-  // Propeller disc at the far nose: small, seen from behind-above as a pale
-  // blurred ellipse with two blade streaks — the far end of the airframe.
+  // Propeller disc at the far nose: small, tilted across the shallow fuselage
+  // axis, a pale blurred ellipse with two blade streaks inside the ring.
   ctx.fillStyle = 'rgba(24,30,50,0.20)';
-  ctx.beginPath(); ctx.ellipse(0, -84, 38, 21, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(72, -45, 30, 14, 0.72, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = 'rgba(244,234,216,0.55)'; ctx.lineWidth = 3.5;
-  ctx.beginPath(); ctx.ellipse(0, -84, 38, 21, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = 'rgba(24,30,48,0.50)'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.ellipse(72, -45, 30, 14, 0.72, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(24,30,48,0.50)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(-29, -95); ctx.lineTo(29, -73);
-  ctx.moveTo(-29, -73); ctx.lineTo(29, -95);
+  ctx.moveTo(54, -61); ctx.lineTo(90, -29);
+  ctx.moveTo(65, -53); ctx.lineTo(79, -37);
   ctx.stroke();
   ctx.lineCap = 'butt';
 
-  // Main wing, topside to the camera, tips swept back toward the viewer:
-  // sunlit warm top on the left, storm-dark on the right, dark underside
-  // showing as a strip along each trailing edge.
-  const wingL = ctx.createLinearGradient(-170, 0, -24, 40);
+  // Main wing: the dominant surface, spread wide left-right and near-
+  // horizontal, thick-chorded with the topside to the camera. Sunlit warm top
+  // on the left, storm-dark on the right, dark underside as a strip along
+  // each trailing edge. The right wing is a touch shorter (far side of the
+  // shallow turn toward the ring).
+  const wingL = ctx.createLinearGradient(-188, -16, -16, 32);
   wingL.addColorStop(0, '#8a7f96'); wingL.addColorStop(0.45, '#a08a7e'); wingL.addColorStop(1, '#5d5a74');
   ctx.fillStyle = wingL;
-  poly(ctx, [[-170, 20], [-28, -12], [-24, 28], [-150, 44]]);
-  const wingR = ctx.createLinearGradient(24, -12, 170, 40);
+  poly(ctx, [[-188, -16], [-20, -27], [-16, 30], [-170, 25]]);
+  const wingR = ctx.createLinearGradient(24, -25, 172, 32);
   wingR.addColorStop(0, '#46536e'); wingR.addColorStop(0.6, '#2c3752'); wingR.addColorStop(1, '#1a2338');
   ctx.fillStyle = wingR;
-  poly(ctx, [[170, 20], [28, -12], [24, 28], [150, 44]]);
+  poly(ctx, [[172, 0], [24, -25], [20, 31], [156, 31]]);
   ctx.fillStyle = '#121a2c';
-  poly(ctx, [[-150, 44], [-24, 28], [-24, 36], [-145, 52]]);
-  poly(ctx, [[150, 44], [24, 28], [24, 36], [145, 52]]);
+  poly(ctx, [[-170, 25], [-16, 30], [-14, 39], [-162, 34]]);
+  poly(ctx, [[156, 31], [20, 31], [22, 40], [150, 40]]);
   ctx.strokeStyle = 'rgba(16,22,38,0.55)'; ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(-156, 34); ctx.lineTo(-34, 14);
-  ctx.moveTo(156, 34); ctx.lineTo(34, 14);
-  ctx.moveTo(-98, 2); ctx.lineTo(-92, 36);
-  ctx.moveTo(98, 2); ctx.lineTo(92, 36);
+  ctx.moveTo(-168, 12); ctx.lineTo(-30, 18);
+  ctx.moveTo(150, 18); ctx.lineTo(32, 19);
+  ctx.moveTo(-100, -20); ctx.lineTo(-96, 27);
+  ctx.moveTo(96, -12); ctx.lineTo(94, 30);
   ctx.stroke();
   ctx.strokeStyle = 'rgba(255,183,110,0.9)'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(-170, 20); ctx.lineTo(-28, -12); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-188, -16); ctx.lineTo(-20, -27); ctx.stroke();
   ctx.strokeStyle = 'rgba(255,183,110,0.32)';
-  ctx.beginPath(); ctx.moveTo(28, -12); ctx.lineTo(170, 20); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(24, -25); ctx.lineTo(172, 0); ctx.stroke();
   ctx.fillStyle = colour;
-  poly(ctx, [[-170, 20], [-147, 15], [-135, 38], [-150, 44]]);
-  poly(ctx, [[170, 20], [147, 15], [135, 38], [150, 44]]);
-  ctx.fillStyle = '#ff5a4e'; ctx.beginPath(); ctx.arc(-168, 23, 4.5, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#57e389'; ctx.beginPath(); ctx.arc(168, 23, 4.5, 0, Math.PI * 2); ctx.fill();
+  poly(ctx, [[-188, -16], [-160, -19], [-152, 22], [-170, 25]]);
+  poly(ctx, [[172, 0], [146, -3], [140, 29], [156, 31]]);
+  ctx.fillStyle = '#ff5a4e'; ctx.beginPath(); ctx.arc(-185, -8, 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#57e389'; ctx.beginPath(); ctx.arc(169, 8, 4.5, 0, Math.PI * 2); ctx.fill();
 
   // Fixed gear hanging below the wing roots, spats seen from behind.
   ctx.strokeStyle = '#232b40'; ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.moveTo(-22, 26); ctx.lineTo(-40, 56); ctx.moveTo(22, 26); ctx.lineTo(40, 56); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-24, 28); ctx.lineTo(-46, 60); ctx.moveTo(28, 30); ctx.lineTo(46, 62); ctx.stroke();
   ctx.fillStyle = '#161f33';
-  ellipse(ctx, -41, 61, 9, 13); ellipse(ctx, 41, 61, 9, 13);
+  ellipse(ctx, -47, 65, 9, 13); ellipse(ctx, 47, 67, 9, 13);
   ctx.fillStyle = 'rgba(255,183,110,0.35)';
-  ellipse(ctx, -44, 58, 3, 8);
+  ellipse(ctx, -50, 62, 3, 8);
 
-  // Fuselage from above: broad at the tail (near), tapering all the way to
-  // the small nose up-frame. Warm sunlit spine rolling into cold flanks.
-  const body = ctx.createLinearGradient(-34, 0, 34, 0);
-  body.addColorStop(0, '#8a7460'); body.addColorStop(0.30, '#e8cfa6');
-  body.addColorStop(0.52, '#c9ab84'); body.addColorStop(0.80, '#6e5f58'); body.addColorStop(1, '#3e3a40');
+  // Fuselage, heavily foreshortened: a short tapered tube on a shallow
+  // diagonal from the broad tail end low-left (near the camera) to the small
+  // nose up-right. Warm sunlit top rolling into a cold shadow flank.
+  const body = ctx.createLinearGradient(-46, -34, 34, 42);
+  body.addColorStop(0, '#f0d3a4'); body.addColorStop(0.35, '#d9b98c');
+  body.addColorStop(0.62, '#9a7c62'); body.addColorStop(1, '#4a4250');
   ctx.fillStyle = body;
   ctx.beginPath();
-  ctx.moveTo(0, -92);
-  ctx.bezierCurveTo(13, -86, 20, -58, 24, -32);
-  ctx.bezierCurveTo(30, -4, 33, 26, 30, 54);
-  ctx.bezierCurveTo(27, 76, 16, 88, 0, 89);
-  ctx.bezierCurveTo(-16, 88, -27, 76, -30, 54);
-  ctx.bezierCurveTo(-33, 26, -30, -4, -24, -32);
-  ctx.bezierCurveTo(-20, -58, -13, -86, 0, -92);
+  ctx.moveTo(56, -46);
+  ctx.bezierCurveTo(34, -38, -24, -12, -66, 25);
+  ctx.quadraticCurveTo(-72, 44, -38, 64);
+  ctx.bezierCurveTo(-6, 54, 30, 22, 50, -7);
+  ctx.quadraticCurveTo(62, -18, 68, -30);
+  ctx.quadraticCurveTo(66, -42, 56, -46);
   ctx.closePath(); ctx.fill();
-  // Sunlit spine highlight running the length of the back.
-  ctx.fillStyle = 'rgba(255,236,200,0.38)';
-  ctx.beginPath(); ctx.ellipse(-7, -2, 8, 64, 0.03, 0, Math.PI * 2); ctx.fill();
-  // Mail cheatlines along both flanks, converging with the taper.
+  // Sunlit spine highlight running along the back toward the nose.
+  ctx.strokeStyle = 'rgba(255,236,200,0.38)'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-44, 22); ctx.lineTo(38, -30); ctx.stroke();
+  ctx.lineCap = 'butt';
+  // Mail cheatline along the flank, converging with the taper, portholes above.
   ctx.fillStyle = colour;
-  poly(ctx, [[-25, -30], [-31, 12], [-29, 54], [-21, 76], [-15, 71], [-21, 18], [-19, -27]]);
-  poly(ctx, [[25, -30], [31, 12], [29, 54], [21, 76], [15, 71], [21, 18], [19, -27]]);
-  ctx.fillStyle = 'rgba(10,15,30,0.35)';
-  poly(ctx, [[25, -30], [31, 12], [29, 54], [21, 76], [15, 71], [21, 18], [19, -27]]);
+  poly(ctx, [[-62, 34], [-12, -2], [42, -28], [48, -18], [-4, 10], [-52, 48]]);
+  ctx.fillStyle = 'rgba(10,15,30,0.28)';
+  poly(ctx, [[-4, 10], [48, -18], [42, -28], [-12, -2]]);
+  for (const [wx, wy] of [[-30, 14], [-6, -1], [16, -15]]) {
+    ctx.fillStyle = '#22364f';
+    ctx.beginPath(); ctx.arc(wx, wy, 3.6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(244,234,216,0.8)'; ctx.lineWidth = 1.2; ctx.stroke();
+  }
 
-  // Canopy bubble seen from behind-above, well forward on the taper.
-  const glass = ctx.createLinearGradient(-16, -66, 18, -12);
+  // Canopy bubble on top of the forward fuselage, elongated along the axis,
+  // small and level with the horizon ahead.
+  const glass = ctx.createLinearGradient(-4, -34, 44, -2);
   glass.addColorStop(0, '#ffe2ae'); glass.addColorStop(0.4, '#7fb6c9'); glass.addColorStop(1, '#22364f');
   ctx.fillStyle = glass;
-  ctx.beginPath();
-  ctx.moveTo(0, -68);
-  ctx.bezierCurveTo(15, -64, 19, -44, 17, -26);
-  ctx.quadraticCurveTo(0, -14, -17, -26);
-  ctx.bezierCurveTo(-19, -44, -15, -64, 0, -68);
-  ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(20, -17, 31, 15, -0.62, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = 'rgba(20,28,46,0.85)'; ctx.lineWidth = 2; ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(-16, -50); ctx.quadraticCurveTo(0, -43, 16, -50);
-  ctx.moveTo(-17, -30); ctx.quadraticCurveTo(0, -23, 17, -30);
+  ctx.moveTo(5, -20); ctx.lineTo(20, 1);
+  ctx.moveTo(18, -30); ctx.lineTo(33, -9);
+  ctx.moveTo(31, -35); ctx.lineTo(43, -19);
   ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  ctx.beginPath(); ctx.ellipse(-7, -52, 5, 12, 0.25, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(12, -25, 12, 5, -0.62, 0, Math.PI * 2); ctx.fill();
 
   // Engine cowl + spinner at the far nose, inside the prop disc.
   ctx.fillStyle = colour;
-  ctx.beginPath(); ctx.ellipse(0, -83, 13, 12, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(62, -38, 17, 13, -0.62, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = 'rgba(10,15,30,0.35)';
-  ctx.beginPath(); ctx.ellipse(5, -83, 8, 12, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(68, -34, 10, 12, -0.62, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#f4ead8';
-  ctx.beginPath(); ctx.arc(0, -86, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(70, -42, 5, 0, Math.PI * 2); ctx.fill();
 
   // Horizontal stabilizer: nearest flying surface, broad across the tail
-  // at the bottom of the frame, tips swept toward the camera.
-  const stab = ctx.createLinearGradient(-86, 60, 86, 90);
+  // low in the frame, roughly parallel to the main wing above it.
+  const stab = ctx.createLinearGradient(-134, 38, 30, 66);
   stab.addColorStop(0, '#7d6f80'); stab.addColorStop(0.42, '#5d5878'); stab.addColorStop(1, '#232e47');
   ctx.fillStyle = stab;
-  poly(ctx, [[-86, 74], [-15, 56], [15, 56], [86, 74], [74, 92], [12, 79], [-12, 79], [-74, 92]]);
+  poly(ctx, [[-134, 38], [-58, 34], [30, 46], [18, 66], [-52, 62], [-120, 60]]);
   ctx.fillStyle = '#10182a';
-  poly(ctx, [[-74, 92], [-12, 79], [12, 79], [74, 92], [70, 97], [10, 85], [-10, 85], [-70, 97]]);
+  poly(ctx, [[-120, 60], [-52, 62], [18, 66], [14, 72], [-50, 69], [-114, 67]]);
   ctx.strokeStyle = 'rgba(255,183,110,0.75)'; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.moveTo(-86, 74); ctx.lineTo(-15, 56); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-134, 38); ctx.lineTo(-58, 34); ctx.stroke();
   ctx.strokeStyle = 'rgba(16,22,38,0.6)'; ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(-78, 84); ctx.lineTo(-16, 68);
-  ctx.moveTo(78, 84); ctx.lineTo(16, 68);
+  ctx.moveTo(-122, 52); ctx.lineTo(-54, 50);
+  ctx.moveTo(-50, 50); ctx.lineTo(16, 58);
   ctx.stroke();
   ctx.fillStyle = colour;
-  poly(ctx, [[-86, 74], [-68, 69], [-62, 86], [-74, 92]]);
-  poly(ctx, [[86, 74], [68, 69], [62, 86], [74, 92]]);
+  poly(ctx, [[-134, 38], [-112, 36], [-104, 58], [-120, 60]]);
+  poly(ctx, [[30, 46], [10, 44], [2, 64], [18, 66]]);
 
-  // Vertical fin in the immediate foreground, occluding the rear fuselage:
-  // its broad side (mail livery, SP + envelope) is the closest thing to the
-  // camera, with a dark thickness edge on the storm side.
+  // Vertical fin low behind, in the immediate foreground, occluding the rear
+  // fuselage: its broad side (mail livery, SP + envelope) is the closest
+  // thing to the camera, tip still below the wing line, with a dark
+  // thickness edge on the storm side.
   ctx.fillStyle = '#1c2740';
-  poly(ctx, [[4, 84], [14, 46], [10, 18], [3, 12]]);
-  const fin = ctx.createLinearGradient(0, 10, 0, 84);
+  poly(ctx, [[-26, 40], [-34, 10], [-28, 8], [-20, 42]]);
+  const fin = ctx.createLinearGradient(0, -3, 0, 58);
   fin.addColorStop(0, colour); fin.addColorStop(0.65, colour); fin.addColorStop(1, '#2c3a58');
   ctx.fillStyle = fin;
   ctx.beginPath();
-  ctx.moveTo(-10, 84);
-  ctx.lineTo(-13, 30);
-  ctx.quadraticCurveTo(-12, 13, -3, 11);
-  ctx.quadraticCurveTo(7, 12, 10, 20);
-  ctx.lineTo(13, 48);
-  ctx.lineTo(7, 84);
+  ctx.moveTo(-66, 58);
+  ctx.lineTo(-64, 14);
+  ctx.quadraticCurveTo(-63, 0, -50, -3);
+  ctx.quadraticCurveTo(-38, -2, -34, 10);
+  ctx.lineTo(-26, 40);
+  ctx.lineTo(-34, 58);
   ctx.closePath(); ctx.fill();
   ctx.strokeStyle = 'rgba(255,183,110,0.8)'; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.moveTo(-13, 30); ctx.quadraticCurveTo(-12, 13, -3, 11); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-64, 14); ctx.quadraticCurveTo(-63, 0, -50, -3); ctx.stroke();
   ctx.fillStyle = '#f4ead8';
-  ctx.font = '800 14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('SP', -1, 38);
+  ctx.font = '800 15px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('SP', -47, 20);
   ctx.fillStyle = '#1d2740';
-  rr(ctx, -10, 52, 19, 13, 2.5); ctx.fill();
+  rr(ctx, -57, 32, 20, 13, 2.5); ctx.fill();
   ctx.strokeStyle = '#f4ead8'; ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.moveTo(-10, 54); ctx.lineTo(-0.5, 61); ctx.lineTo(9, 54); ctx.stroke();
-  if (Math.sin(t * 6) > 0.6) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-3, 10, 3.6, 0, Math.PI * 2); ctx.fill(); }
+  ctx.beginPath(); ctx.moveTo(-57, 34); ctx.lineTo(-47, 41); ctx.lineTo(-37, 34); ctx.stroke();
+  if (Math.sin(t * 6) > 0.6) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-50, -4, 3.6, 0, Math.PI * 2); ctx.fill(); }
 
   ctx.restore();
 }
