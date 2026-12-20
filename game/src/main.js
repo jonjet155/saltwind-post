@@ -97,9 +97,9 @@ function setupShotState(kind) {
   flight.frontMinutes = 47;
   flight.turbulence = 0.38;
   flight.damage = { ...campaign.damage };
-  flight.rings.forEach((ring, i) => { ring.taken = i < 4 ? true : i === 4 ? false : null; });
+  flight.rings.forEach((ring, i) => { ring.taken = i < 5 ? true : null; });
   flight.rings[5].lateral = 0.18; flight.rings[5].alt = 2050;
-  flight.ringsHit = 4;
+  flight.ringsHit = 5;
   flight.decisions = [
     { title: 'Turnaround (pick 1 of 3)', choice: 'Repair wing (58% → 100%)', minutes: 16, credits: 252, consequence: 'Tomas Rook rebuilt the spar cap at Pellmarsh; wing now 74% after front shear' },
     { title: 'Front decision', choice: 'Push through the front edge', minutes: 0, credits: 0, consequence: 'Kept the 0:47 clock; shear tore wing −12%, radio frayed to 63%' },
@@ -115,8 +115,8 @@ function setupShotState(kind) {
   else if (kind === 'debrief') {
     screen = 'debrief';
     flight.finished = true;
-    flight.rings[5].taken = true; flight.ringsHit = 5;
-    campaign.results[22] = { grade: 'A', score: 1186, earned: 1062, rings: 5 };
+    flight.rings[5].taken = true; flight.ringsHit = 6;
+    campaign.results[22] = { grade: 'A', score: 1186, earned: 1062, rings: 6 };
   }
 }
 
@@ -203,25 +203,25 @@ function drawFlightScreen(t) {
 function drawCockpitScreen(t) {
   ctx.fillStyle = '#0a101f'; ctx.fillRect(0, 0, W, H);
   drawTopBar(t);
-  drawScene(ctx, 16, 76, 1248, 148, { ...flight, progress: Math.min(flight.progress, 0.35) }, t, { radius: 10 });
+  drawScene(ctx, 16, 76, 1248, 192, { ...flight, progress: Math.min(flight.progress, 0.35) }, t, { radius: 10, planeScale: 1.75 });
   panel(ctx, 16, 76, 392, 34);
   txt(ctx, `LIVE WINDOW — ${ISLANDS[flight.sortie.from].name.toUpperCase()} PANS, FRONT EAST`, 28, 86, 13, INK, 800);
 
-  const ry = 236, rh = 254;
+  const ry = 278, rh = 212;
   drawPFD(ctx, 16, ry, 220, rh, flight);
   drawHSI(ctx, 246, ry, 220, rh, flight);
   drawTape(ctx, 476, ry, 88, rh, flight.speed, 'kt', 20, 'SPD');
   drawTape(ctx, 574, ry, 88, rh, flight.alt, 'ft', 200, 'ALT');
   panel(ctx, 672, ry, 216, rh, 'ENGINE · SYSTEMS');
-  drawGauge(ctx, 726, ry + 76, 42, flight.throttle, 'RPM %', String(Math.round(flight.throttle * 100)), GOLD);
-  drawGauge(ctx, 834, ry + 76, 42, flight.fuel / flight.stats.fuelCap, 'FUEL L', String(Math.round(flight.fuel)), TEAL);
-  drawGauge(ctx, 726, ry + 176, 42, 0.55 + flight.throttle * 0.35, 'EGT °C', String(Math.round(620 + flight.throttle * 260)), ROSE);
-  drawGauge(ctx, 834, ry + 176, 42, flight.damage.engine / 100, 'ENGINE %', String(flight.damage.engine), flight.damage.engine >= 75 ? TEAL : GOLD);
+  drawGauge(ctx, 726, ry + 64, 38, flight.throttle, 'RPM %', String(Math.round(flight.throttle * 100)), GOLD);
+  drawGauge(ctx, 834, ry + 64, 38, flight.fuel / flight.stats.fuelCap, 'FUEL L', String(Math.round(flight.fuel)), TEAL);
+  drawGauge(ctx, 726, ry + 152, 38, 0.55 + flight.throttle * 0.35, 'EGT °C', String(Math.round(620 + flight.throttle * 260)), ROSE);
+  drawGauge(ctx, 834, ry + 152, 38, flight.damage.engine / 100, 'ENGINE %', String(flight.damage.engine), flight.damage.engine >= 75 ? TEAL : GOLD);
   drawDamagePanel(ctx, 898, ry, 366, rh, flight, false);
 
-  drawTurnaround(ctx, 16, 502, 756, turnaroundOptions(flight), flight);
-  drawRadioLog(ctx, 16, 626, 756, 66, radioLines(true).slice(0, 2), flight.damage.radio < 50);
-  drawProfile(ctx, 788, 502, 476, 190, CREW.mechanic, CREW.mechanic.note, GOLD,
+  drawTurnaround(ctx, 16, 498, 756, turnaroundOptions(flight), flight);
+  drawRadioLog(ctx, 16, 624, 756, 68, radioLines(true).slice(0, 2), flight.damage.radio < 50);
+  drawProfile(ctx, 788, 498, 476, 194, CREW.mechanic, CREW.mechanic.note, GOLD,
     ['Last job: wing spar cap rebuilt at Pellmarsh', 'Turnaround record: 11 min, refuel and go']);
   drawFooter('1/2/3 pick turnaround (pays minutes) · C back to flight · Esc campaign');
 }

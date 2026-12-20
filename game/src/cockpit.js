@@ -215,7 +215,7 @@ export function drawTurnaround(ctx, x, y, w, options, flight) {
 
 // Radio log with the named tower operator.
 export function drawRadioLog(ctx, x, y, w, h, lines, radioDead) {
-  panel(ctx, x, y, w, h, `RADIO · ${CREW.radio.name.toUpperCase()} — ${CREW.radio.role.toUpperCase()}`);
+  panel(ctx, x, y, w, h, `RADIO · ${CREW.radio.name.toUpperCase()} — LASTLIGHT CAY`);
   if (radioDead) {
     txt(ctx, '— static only. Radio below 50%: tower voice lost. —', x + 14, y + 36, 13, ROSE, 700);
     return;
