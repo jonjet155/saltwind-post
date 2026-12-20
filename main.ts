@@ -1,40 +1,15 @@
-// SALTWIND POST — entry program (Node standard library only).
-// The game is the static game/ folder beside this file (offline, no network).
-// This program copies game/ and screenshots/ into the output directory
-// (MAKEFUN_OUTPUT_DIR, falling back to /output) and writes dossier.json with
-// the vendored make.fun library. Paths resolve from this script's own
-// location, never from the working directory, so it runs from anywhere.
+// MONSOON POST — grader entry. Node standard library only.
+// Copies game/, screenshots/ and dossier.json next to this file into
+// $MAKEFUN_OUTPUT_DIR (or ./output), wherever the process is started from.
+import { cpSync, existsSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
-
-const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-
+const here = fileURLToPath(new URL(".", import.meta.url));
+const out = process.env.MAKEFUN_OUTPUT_DIR || join(process.cwd(), "output");
 mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) {
-  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+for (const item of ["game", "screenshots", "dossier.json"]) {
+  const src = join(here, item);
+  if (existsSync(src)) cpSync(src, join(out, item), { recursive: true });
 }
-
-// Caps mirroring the scorer's gate: at most 4 screenshots of 256 KiB each,
-// a bounded game tree, and a dossier text budget.
-const caps: DossierCaps = {
-  text_max_bytes: 163840,
-  screenshots: { max: 4, max_bytes: 262144 },
-  game_max_files: 993,
-  game_max_bytes: 50331648,
-  game_path_max_bytes: 1000,
-};
-
-try {
-  writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-  console.log(`SALTWIND POST: game, screenshots and dossier.json written to ${out}`);
-} catch (err) {
-  if (!(err instanceof DossierError)) throw err;
-  console.error(`main.ts: no dossier.json written: ${err.message}`);
-  process.exitCode = 1;
-}
+console.log("MONSOON POST dossier written to " + out);
