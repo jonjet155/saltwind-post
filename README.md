@@ -1,46 +1,40 @@
 # MONSOON POST
 
-[![make.fun competition](https://make.fun/badge/best-flight-game-20261220-1200.svg)](https://make.fun/c/best-flight-game-20261220-1200)
-[![make.fun rank](https://make.fun/badge/best-flight-game-20261220-1200/jonjet155/saltwind-post/rank.svg)](https://make.fun/c/best-flight-game-20261220-1200)
-[![make.fun reward](https://make.fun/badge/best-flight-game-20261220-1200/jonjet155/saltwind-post/reward.svg)](https://make.fun/c/best-flight-game-20261220-1200)
+[![rank](https://make.fun/badge/best-flight-game-20261220-1200/jonjet155/saltwind-post/rank.svg)](https://make.fun/c/best-flight-game-20261220-1200)
+[![score](https://make.fun/badge/best-flight-game-20261220-1200/jonjet155/saltwind-post/score.svg)](https://make.fun/c/best-flight-game-20261220-1200)
+[![prize](https://make.fun/badge/best-flight-game-20261220-1200/jonjet155/saltwind-post/prize.svg)](https://make.fun/c/best-flight-game-20261220-1200)
 
-Dawn floatplane courier over the Lumut rice-paddy delta. Thread six rings
-home ahead of a tropical rain wall, decide LAND NOW or GO AROUND against an
-AUTO 7s clock, then fix it, borrow it, or fly it broken: a borrowed strut is
-free and instant, but the donor aircraft stays grounded and the part brings
-its own handling quirk. Faults you skip ride tomorrow, worse.
+Mail runs over the Lumut delta at dawn, in a patched floatplane with a
+borrowed strut. The rain front lands in 0:47. Land now, or go around?
 
-*Borrow a part to beat the rain; skip a fault and it rides tomorrow.*
-
-## Scale (real in code)
-
-24 sorties × 3 aircraft × 25 days = **1,800 flights** · 144 rings ·
-96 refits (24 parts × 4 tiers) · 60 feats (10 × 6). Job variety: medevac,
-post, rescue, survey, ferry, seed run, vaccine, night mail — each with a
-measurable goal, a hazard, and medals.
+> Borrow a part to beat the rain; skip a fault and it rides tomorrow.
 
 ## Play
 
-Open `game/index.html` in any browser — fully offline, no build step.
+Open `game/index.html` in a desktop browser — fully offline, no build step.
 
-- Campaign map: **Enter/F** to fly the selected sortie.
-- Flight: **arrows/WASD** steer through the rings (the borrowed strut lifts
-  left — hold 3° right). Ring 6/6 opens the final-approach decision.
-- Decision: **1** LAND NOW (−0:00, land 31 kg, stuck leg drags the rollout)
-  or **2** GO AROUND (−6:00, front → 0:41, land 24 kg, burn 14 kg).
-  No answer in 7 seconds and AUTO lands you.
-- Turnaround: **1** FIX IT (−18 min, 480 cr), **2** BORROW IT (−0 min,
-  MANTIS-1 donor grounded, lifts left — hold 3° right), **3** FLY IT BROKEN
-  (−0 min, fault worsens).
-- Damage persists between sorties; progress saves in `localStorage`.
-  **M** toggles WebAudio sound.
+- **Sortie book**: pick a job (goal, hazard, medal) on the delta map.
+- **Ring flight**: ←→ bank against the borrowed strut's constant left pull
+  (hold 3° RIGHT, as Bima's note says), ↑↓ climb/dive, SHIFT throttle.
+  Stay in the 88–106 KT band, thread 6 rings, watch fuel vs bingo.
+- **Decision**: AUTO decides in 7s — LAND NOW (−4 MIN) or GO AROUND
+  (+6 MIN, fuel 38 → 21 kg).
+- **Turnaround**: FIX −18 MIN, BORROW −0 MIN (donor MANTIS-1 stays
+  GROUNDED), or FLY BROKEN −0 MIN. Damage persists into tomorrow;
+  the campaign saves in localStorage.
 
-## Screenshots
+Scale, honest and in the code: 24 sorties × 3 aircraft × 25 days =
+1,800 flights, 144 rings, 96 refits, 60 feats — every one generated
+in `game/src/data.js` and playable.
 
-`screenshots/` holds the four 1280×720 shots (cover decision moment,
-first-person cockpit, campaign delta map, bamboo-dock turnaround), each
-rendered from the game itself via `game/index.html?shot=1..4`.
+## Layout
 
-## License
+- `game/src/data.js` — campaign table, places, fleet
+- `game/src/paint.js` — palette, delta scenery, the floatplane
+- `game/src/scenes.js` — cover decision, sortie book, bamboo dock
+- `game/src/cockpit.js` — first-person cockpit, gauges, hands on yoke
+- `game/src/flight.js` — playable ring flight and result
+- `game/src/audio.js` — synthesized WebAudio engine and chimes
+- `game/src/main.js` — state machine and loop
 
-MIT — see `LICENSE`.
+MIT licensed. Original art, names and music, drawn and synthesized in code.
