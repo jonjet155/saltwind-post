@@ -1,692 +1,466 @@
-'use strict';
-/* HALCYON RUN — lagoon mail floatplane game.
-   Borrow a wing, beat the squall home.
-   Offline, no assets: every scene is drawn live on canvas with layered
-   shading, parallax depth, cast shadow and water reflection so the
-   aircraft reads as a solid 3D volume even in a still frame. */
-import { initCover3D } from './scene3d.js';
-const cv = document.getElementById('game');
-const glCv = document.getElementById('gl');
-const ctx = cv.getContext('2d');
+// HALCYON RUN — HUD, screens and the playable loop over the real-time 3D lagoon.
+import { Scene } from './gl.js';
+import { CLOCK, FLIGHTS, RINGS, REFITS, FEATS, AIRCRAFT, PEOPLE, SORTIES } from './data.js';
+
 const W = 1280, H = 720;
-const TAU = Math.PI * 2;
-
-/* ---------- honest scale, generated for real ---------- */
-const AIRCRAFT = [
-  { id: 'LAYANG-3', role: 'you fly her', state: 'PATCHED' },
-  { id: 'LAYANG-1', role: 'reserve', state: 'SOUND' },
-  { id: 'LAYANG-2', role: 'donor', state: 'GROUNDED' },
-];
-const DAYS = 25, SORTIES_PER_DAY = 24;
-const ISLES = ['Nara Atoll', 'Karang Layang', 'Laguna Rumbia', 'Teluk Lumpur',
-  'Bukit Kabut', 'Dermaga Lumut', 'Sawah Lumut', 'Pulau Cermin'];
-const JOBS = ['mail sacks', 'medevac nurse', 'reef survey', 'ferry mechanic',
-  'storm gauges', 'seed rice', 'radio valves', 'wedding cake'];
-const HAZARDS = ['squall wall', 'crosswind 18 kt', 'reef glare', 'low cloud base',
-  'spray on step', 'gull flock', 'tide race', 'rain shaft'];
-const MEDALS = ['Gold Wake', 'Silver Ring', 'Bronze Squall', 'Clean Step'];
-const SORTIES = [];
-for (let d = 1; d <= DAYS; d++)
-  for (let s = 1; s <= SORTIES_PER_DAY; s++)
-    for (let a = 0; a < AIRCRAFT.length; a++)
-      SORTIES.push({ day: d, sortie: s, craft: AIRCRAFT[a].id,
-        from: ISLES[(d + s + a) % ISLES.length],
-        to: ISLES[(d * 3 + s + a + 1) % ISLES.length],
-        job: JOBS[(d + s * 2 + a) % JOBS.length],
-        hazard: HAZARDS[(d * 2 + s + a) % HAZARDS.length],
-        medal: MEDALS[(d + s + a) % MEDALS.length] });
-const RINGS = [];
-for (let i = 0; i < SORTIES_PER_DAY * 6; i++)
-  RINGS.push({ n: i + 1, isle: ISLES[i % ISLES.length], gate: (i % 6) + 1 });
-const REFITS = [];
-for (let i = 0; i < 96; i++)
-  REFITS.push({ n: i + 1, part: ['float strut', 'prop blade', 'magneto', 'wing rib',
-    'rudder cable', 'fuel pump', 'canopy seal', 'step plate'][i % 8],
-    minutes: 4 + (i * 7) % 26, credits: 40 + (i * 53) % 420 });
-const FEATS = [];
-for (let i = 0; i < 60; i++)
-  FEATS.push({ n: i + 1, name: ['Thread the squall gate', 'Grease the step',
-    'Beat landfall by a minute', 'Borrow, never beg', 'Ring six, clean',
-    'Land on the mirror', 'Outrun the rain shaft', 'Full sacks, dry mail'][i % 8] +
-    ' ' + (Math.floor(i / 8) + 1) });
-const SCALE_LINE = SORTIES_PER_DAY + ' sorties × ' + AIRCRAFT.length + ' aircraft × ' +
-  DAYS + ' days = ' + SORTIES.length.toLocaleString('en-US') + ' flights · ' +
-  RINGS.length + ' rings · ' + REFITS.length + ' refits · ' + FEATS.length + ' feats';
-const MANTRA = 'Borrow a wing, beat the squall home.';
-const CLOCK = '06:48';
-
-/* ---------- tiny drawing kit ---------- */
-function rr(x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
-}
-function panel(x, y, w, h, title) {
-  ctx.save();
-  ctx.shadowColor = 'rgba(4,20,28,.45)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
-  const g = ctx.createLinearGradient(x, y, x, y + h);
-  g.addColorStop(0, 'rgba(10,38,52,.88)'); g.addColorStop(1, 'rgba(6,24,36,.92)');
-  rr(x, y, w, h, 12); ctx.fillStyle = g; ctx.fill();
-  ctx.restore();
-  rr(x, y, w, h, 12); ctx.strokeStyle = 'rgba(255,214,120,.55)'; ctx.lineWidth = 1.6; ctx.stroke();
-  rr(x + 3, y + 3, w - 6, h - 6, 9);
-  ctx.strokeStyle = 'rgba(140,220,235,.18)'; ctx.lineWidth = 1; ctx.stroke();
-  if (title) {
-    ctx.fillStyle = '#ffd678'; ctx.font = '700 15px system-ui,sans-serif';
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(title, x + 14, y + 18);
-    ctx.fillStyle = 'rgba(255,214,120,.5)'; ctx.fillRect(x + 14, y + 29, w - 28, 1.4);
-  }
-}
-function txt(s, x, y, size, color, align, weight, italic) {
-  ctx.fillStyle = color || '#eaf6f8';
-  ctx.font = (italic ? 'italic ' : '') + (weight || 600) + ' ' + size +
-    'px system-ui,sans-serif';
-  ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText(s, x, y);
-}
-function chip(x, y, label, value, color) {
-  const w = 38 + label.length * 8.2 + String(value).length * 9.6;
-  rr(x, y, w, 30, 8); ctx.fillStyle = 'rgba(6,26,38,.82)'; ctx.fill();
-  ctx.strokeStyle = color || 'rgba(140,220,235,.6)'; ctx.lineWidth = 1.4; ctx.stroke();
-  txt(label, x + 11, y + 16, 13, '#9fd8e4', 'left', 700);
-  txt(String(value), x + w - 10, y + 16, 16, '#ffffff', 'right', 800);
-  return w;
-}
-function avatar(x, y, r, skin, hair, shirt) {
-  ctx.save();
-  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.clip();
-  const g = ctx.createLinearGradient(x, y - r, x, y + r);
-  g.addColorStop(0, '#ffe3b3'); g.addColorStop(1, '#f7a56b');
-  ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
-  ctx.fillStyle = shirt;
-  ctx.beginPath(); ctx.ellipse(x, y + r * 1.05, r * .82, r * .62, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = skin;
-  ctx.beginPath(); ctx.ellipse(x, y - r * .08, r * .52, r * .62, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = hair;
-  ctx.beginPath(); ctx.ellipse(x, y - r * .52, r * .56, r * .34, 0, Math.PI, TAU); ctx.fill();
-  ctx.fillRect(x - r * .56, y - r * .55, r * .2, r * .8);
-  ctx.fillRect(x + r * .36, y - r * .55, r * .2, r * .8);
-  ctx.fillStyle = '#26313a';
-  ctx.beginPath(); ctx.arc(x - r * .2, y - r * .08, r * .055, 0, TAU); ctx.fill();
-  ctx.beginPath(); ctx.arc(x + r * .2, y - r * .08, r * .055, 0, TAU); ctx.fill();
-  ctx.strokeStyle = '#8a4b2d'; ctx.lineWidth = Math.max(1.6, r * .06);
-  ctx.beginPath(); ctx.arc(x, y + r * .16, r * .22, .25, Math.PI - .25); ctx.stroke();
-  ctx.strokeStyle = '#26313a'; ctx.lineWidth = Math.max(2, r * .09);
-  ctx.beginPath(); ctx.arc(x, y - r * .2, r * .62, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
-  ctx.fillStyle = '#26313a'; rr(x - r * .78, y - r * .3, r * .26, r * .5, r * .1); ctx.fill();
-  ctx.restore();
-  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU);
-  ctx.strokeStyle = '#ffd678'; ctx.lineWidth = 2.4; ctx.stroke();
-}
-function gauge(x, y, r, label, value, frac, color) {
-  const g = ctx.createRadialGradient(x - r * .35, y - r * .4, r * .15, x, y, r);
-  g.addColorStop(0, '#33566b'); g.addColorStop(.75, '#122c3e'); g.addColorStop(1, '#081a28');
-  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = g; ctx.fill();
-  ctx.strokeStyle = '#c8a24e'; ctx.lineWidth = 3; ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.arc(x, y, r - 4, 0, TAU); ctx.stroke();
-  for (let i = 0; i <= 10; i++) {
-    const a = Math.PI * .75 + i * Math.PI * 1.5 / 10;
-    ctx.strokeStyle = i % 5 === 0 ? '#ffe9b0' : 'rgba(220,240,245,.65)';
-    ctx.lineWidth = i % 5 === 0 ? 2.4 : 1.3;
-    ctx.beginPath();
-    ctx.moveTo(x + Math.cos(a) * (r - 9), y + Math.sin(a) * (r - 9));
-    ctx.lineTo(x + Math.cos(a) * (r - (i % 5 === 0 ? 17 : 14)),
-               y + Math.sin(a) * (r - (i % 5 === 0 ? 17 : 14)));
-    ctx.stroke();
-  }
-  const na = Math.PI * .75 + Math.max(0, Math.min(1, frac)) * Math.PI * 1.5;
-  ctx.strokeStyle = color || '#ffcf4d'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(x - Math.cos(na) * r * .18, y - Math.sin(na) * r * .18);
-  ctx.lineTo(x + Math.cos(na) * (r - 15), y + Math.sin(na) * (r - 15)); ctx.stroke();
-  ctx.beginPath(); ctx.arc(x, y, 5, 0, TAU); ctx.fillStyle = '#e8eef2'; ctx.fill();
-  ctx.strokeStyle = '#5a6a74'; ctx.lineWidth = 1.4; ctx.stroke();
-  txt(label, x, y + r * .52, 11.5, '#9fd8e4', 'center', 700);
-  txt(value, x, y - r * .48, 14, '#ffffff', 'center', 800);
-}
-function clockBadge(x, y, big) {
-  const w = big ? 252 : 196, h = big ? 86 : 66;
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
-  rr(x, y, w, h, 12); ctx.fillStyle = 'rgba(58,8,10,.88)'; ctx.fill();
-  ctx.restore();
-  rr(x, y, w, h, 12); ctx.strokeStyle = '#ff5a4d'; ctx.lineWidth = 2.2; ctx.stroke();
-  txt('SQUALL LANDFALL', x + w / 2, y + (big ? 20 : 16), big ? 16 : 13.5, '#ffb3a7', 'center', 800);
-  txt(CLOCK, x + w / 2, y + (big ? 56 : 44), big ? 46 : 34, '#ff4538', 'center', 900);
-}
-function footerScale(y) {
-  txt(SCALE_LINE, W / 2, y, 15.5, 'rgba(234,246,248,.92)', 'center', 700);
-}
-
-/* ---------- layered 3D-depth scenery ---------- */
-function cloud(x, y, s, tone, alpha) {
-  ctx.save(); ctx.globalAlpha = alpha;
-  const puffs = [[0, 0, 46], [-42, 8, 34], [44, 7, 36], [-16, -16, 32], [20, -14, 30], [0, 12, 40]];
-  for (const p of puffs) {
-    const g = ctx.createRadialGradient(x + (p[0] - 8) * s, y + (p[1] - 12) * s, 4,
-      x + p[0] * s, y + p[1] * s, p[2] * s);
-    g.addColorStop(0, tone[0]); g.addColorStop(.62, tone[1]); g.addColorStop(1, tone[2]);
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.ellipse(x + p[0] * s, y + p[1] * s, p[2] * s, p[2] * .58 * s, 0, 0, TAU); ctx.fill();
-  }
-  ctx.globalAlpha = alpha * .5; ctx.fillStyle = '#7d93a8';
-  ctx.beginPath(); ctx.ellipse(x, y + 22 * s, 62 * s, 13 * s, 0, 0, TAU); ctx.fill();
-  ctx.restore();
-}
-function island(x, y, w, h, cTop, cSide, palms) {
-  ctx.save();
-  const g = ctx.createLinearGradient(x, y - h, x, y + 14);
-  g.addColorStop(0, cTop); g.addColorStop(1, cSide);
-  ctx.fillStyle = g; ctx.beginPath();
-  ctx.moveTo(x - w / 2, y + 10);
-  ctx.quadraticCurveTo(x - w * .28, y - h, x, y - h * .92);
-  ctx.quadraticCurveTo(x + w * .34, y - h * .8, x + w / 2, y + 10);
-  ctx.quadraticCurveTo(x, y + 26, x - w / 2, y + 10); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,240,200,.75)'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.ellipse(x, y + 12, w * .52, 11, 0, .1, Math.PI - .1); ctx.stroke();
-  if (palms) for (let i = 0; i < palms; i++) {
-    const px = x - w * .32 + i * w * .64 / Math.max(1, palms - 1) + (i % 2) * 9;
-    const py = y - h * (.55 + (i % 3) * .13), ph = 34 + (i % 3) * 9;
-    ctx.strokeStyle = '#4a3826'; ctx.lineWidth = 4.4; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(px, py);
-    ctx.quadraticCurveTo(px + 7, py - ph * .6, px + 15, py - ph); ctx.stroke();
-    ctx.strokeStyle = '#1e6b46'; ctx.lineWidth = 3.4;
-    for (let f = 0; f < 6; f++) {
-      const a = -Math.PI * .92 + f * Math.PI * .34;
-      ctx.beginPath(); ctx.moveTo(px + 15, py - ph);
-      ctx.quadraticCurveTo(px + 15 + Math.cos(a) * 22, py - ph + Math.sin(a) * 16 - 7,
-        px + 15 + Math.cos(a) * 34, py - ph + Math.sin(a) * 22 + 9); ctx.stroke();
-    }
-  }
-  ctx.restore();
-}
-function lagoonScene(t, horizon, warm) {
-  const sky = ctx.createLinearGradient(0, 0, 0, horizon + 60);
-  if (warm) { sky.addColorStop(0, '#2c4a7d'); sky.addColorStop(.45, '#c65f7e');
-    sky.addColorStop(.78, '#ff9e5e'); sky.addColorStop(1, '#ffd98a'); }
-  else { sky.addColorStop(0, '#3d8fc4'); sky.addColorStop(.42, '#8fd0e8');
-    sky.addColorStop(.76, '#ffe3ae'); sky.addColorStop(1, '#fff3cf'); }
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, horizon + 2);
-  const sunX = 1005, sunY = horizon - 128;
-  const sg = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 330);
-  sg.addColorStop(0, 'rgba(255,252,225,.98)'); sg.addColorStop(.16, 'rgba(255,214,130,.85)');
-  sg.addColorStop(.5, 'rgba(255,170,90,.28)'); sg.addColorStop(1, 'rgba(255,170,90,0)');
-  ctx.fillStyle = sg; ctx.fillRect(sunX - 340, sunY - 340, 680, 680);
-  ctx.beginPath(); ctx.arc(sunX, sunY, 37, 0, TAU);
-  ctx.fillStyle = '#fffbe8'; ctx.fill();
-  /* far cloud layer (small, pale) then near layer (large, shaded) = parallax */
-  const drift = (t * 6) % 1400;
-  cloud(190 - drift * .22, 118, .72, ['#ffffff', '#eaf4fb', 'rgba(210,228,242,0)'], .8);
-  cloud(660 - drift * .18, 82, .6, ['#ffffff', '#e8f2fa', 'rgba(205,226,240,0)'], .75);
-  cloud(1130 - drift * .25, 150, .8, ['#fff6e8', '#f2e2cc', 'rgba(230,205,180,0)'], .8);
-  /* rain shaft + squall wall far left */
-  const rg = ctx.createLinearGradient(0, 90, 300, horizon);
-  rg.addColorStop(0, 'rgba(44,66,92,.88)'); rg.addColorStop(1, 'rgba(70,104,128,.18)');
-  ctx.fillStyle = rg; ctx.beginPath();
-  ctx.moveTo(0, 70); ctx.lineTo(215, 96); ctx.lineTo(300, horizon); ctx.lineTo(0, horizon);
-  ctx.closePath(); ctx.fill();
-  cloud(88, 92, 1.25, ['#8fa8bd', '#5d7d99', 'rgba(70,100,130,0)'], .95);
-  ctx.strokeStyle = 'rgba(200,230,245,.5)'; ctx.lineWidth = 1.6;
-  for (let i = 0; i < 46; i++) {
-    const rx = (i * 53 + t * 190) % 285, ry = 130 + ((i * 97 + t * 330) % (horizon - 150));
-    ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 7, ry + 24); ctx.stroke();
-  }
-  ctx.strokeStyle = 'rgba(255,240,170,.95)'; ctx.lineWidth = 3.4; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.moveTo(150, 150); ctx.lineTo(126, 218); ctx.lineTo(148, 220);
-  ctx.lineTo(118, 296); ctx.stroke();
-  /* distant isles in fog, then mid isles */
-  island(430, horizon - 6, 330, 52, 'rgba(96,150,160,.75)', 'rgba(70,120,138,.75)', 0);
-  island(900, horizon - 2, 420, 64, 'rgba(84,142,140,.8)', 'rgba(58,112,118,.8)', 0);
-  const fog = ctx.createLinearGradient(0, horizon - 92, 0, horizon + 26);
-  fog.addColorStop(0, 'rgba(255,244,214,0)'); fog.addColorStop(1, 'rgba(255,244,214,.5)');
-  ctx.fillStyle = fog; ctx.fillRect(0, horizon - 92, W, 118);
-  /* lagoon water with perspective texture */
-  const wg = ctx.createLinearGradient(0, horizon, 0, H);
-  wg.addColorStop(0, warm ? '#e88a63' : '#7fd4d9');
-  wg.addColorStop(.35, warm ? '#7d6a8e' : '#2fa8b8');
-  wg.addColorStop(1, warm ? '#2c3e63' : '#0f6d8c');
-  ctx.fillStyle = wg; ctx.fillRect(0, horizon, W, H - horizon);
-  for (let i = 0; i < 90; i++) {
-    const yy = horizon + 8 + Math.pow((i * 37 % 100) / 100, 1.6) * (H - horizon - 18);
-    const len = 14 + (yy - horizon) * .55, xx = (i * 173 + t * (14 + i % 5 * 7)) % (W + 120) - 60;
-    ctx.strokeStyle = 'rgba(255,246,214,' + (.16 + (yy - horizon) / (H - horizon) * .4) + ')';
-    ctx.lineWidth = 1.4 + (yy - horizon) / 90;
-    ctx.beginPath(); ctx.moveTo(xx, yy); ctx.lineTo(xx + len, yy); ctx.stroke();
-  }
-  /* sun glitter path */
-  for (let i = 0; i < 42; i++) {
-    const yy = horizon + 6 + i * (H - horizon) / 42;
-    const spread = 26 + i * 3.4, xx = sunX + Math.sin(i * 2.7 + t * 2.2) * spread * .55;
-    ctx.strokeStyle = 'rgba(255,232,160,.75)'; ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.moveTo(xx - spread * .4, yy); ctx.lineTo(xx + spread * .4, yy); ctx.stroke();
-  }
-  island(150, horizon + 66, 360, 74, '#3f9e63', '#1d5c46', 5);
-  island(1148, horizon + 88, 400, 86, '#46a86a', '#1d5c46', 6);
-  cloud(330 - drift * .5, 196, 1.05, ['#ffffff', '#dceef8', 'rgba(190,216,235,0)'], .92);
-  cloud(1185 - drift * .42, 268, 1.2, ['#fffaf0', '#f0e4d2', 'rgba(225,205,185,0)'], .9);
-}
-function ringTorus(cx, cy, rx, ry, half, t) {
-  /* thick elliptical torus, lit segment by segment; half = 'back'|'front' */
-  const steps = 64;
-  for (let i = 0; i < steps; i++) {
-    const a0 = i / steps * TAU, a1 = (i + 1.15) / steps * TAU;
-    const mid = (a0 + a1) / 2;
-    const isFront = Math.sin(mid) > 0; /* lower half passes in front of the plane */
-    if ((half === 'front') !== isFront) continue;
-    const lit = .5 + .5 * Math.cos(mid + 2.25); /* sun from upper right */
-    const rC = Math.round(150 + lit * 105), gC = Math.round(74 + lit * 118),
-          bC = Math.round(28 + lit * 52);
-    ctx.strokeStyle = 'rgb(' + rC + ',' + gC + ',' + bC + ')';
-    ctx.lineWidth = 34; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, a0, a1); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,246,205,' + (.25 + lit * .65) + ')';
-    ctx.lineWidth = 7;
-    ctx.beginPath(); ctx.ellipse(cx, cy, rx - 11, ry - 11, 0, a0, a1); ctx.stroke();
-    ctx.strokeStyle = 'rgba(70,32,10,.55)'; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.ellipse(cx, cy, rx + 13, ry + 13, 0, a0, a1); ctx.stroke();
-  }
-  if (half === 'front') {
-    for (let i = 0; i < 16; i++) {
-      const a = i / 16 * TAU;
-      if (Math.sin(a) <= 0) continue;
-      ctx.beginPath();
-      ctx.arc(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, 4.6, 0, TAU);
-      ctx.fillStyle = '#fff2c4'; ctx.fill();
-      ctx.strokeStyle = '#8a4d16'; ctx.lineWidth = 1.4; ctx.stroke();
-    }
-    const pulse = .5 + .5 * Math.sin(t * 3.2);
-    ctx.strokeStyle = 'rgba(255,214,110,' + (.25 + pulse * .3) + ')';
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.ellipse(cx, cy, rx + 26, ry + 26, 0, .15, Math.PI - .15); ctx.stroke();
-  }
-}
-
-/* ---------- shared HUD pieces ---------- */
-function instrumentStrip(t, spd, alt, hdg, fuel) {
-  const y = H - 112;
-  const g = ctx.createLinearGradient(0, y, 0, H);
-  g.addColorStop(0, 'rgba(8,30,44,.94)'); g.addColorStop(1, 'rgba(4,18,28,.97)');
-  ctx.fillStyle = g; ctx.fillRect(0, y, W, 112);
-  ctx.fillStyle = '#c8a24e'; ctx.fillRect(0, y, W, 2.4);
-  gauge(86, y + 52, 40, 'KT', spd, spd / 160);
-  gauge(196, y + 52, 40, 'FT', alt.toLocaleString('en-US'), alt / 3000);
-  gauge(306, y + 52, 40, 'HDG', hdg + '°', hdg / 360);
-  gauge(416, y + 52, 40, 'VSI', '-200', .42, '#7fe0a8');
-  gauge(526, y + 52, 40, 'FUEL KG', fuel, fuel / 80, fuel < 30 ? '#ff5a4d' : '#ffcf4d');
-  gauge(636, y + 52, 40, 'RPM', '2,350', .78 + Math.sin(t * 9) * .012);
-  /* warning lamps */
-  const lamps = [['SQUALL', '#ff4538'], ['BORROWED', '#ffb02e'], ['STEP', '#7fe0a8']];
-  lamps.forEach((l, i) => {
-    const lx = 712 + i * 92;
-    rr(lx, y + 22, 84, 30, 7); ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fill();
-    ctx.strokeStyle = l[1]; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.beginPath(); ctx.arc(lx + 15, y + 37, 6, 0, TAU);
-    ctx.fillStyle = l[1]; ctx.globalAlpha = .65 + .35 * Math.sin(t * 5 + i); ctx.fill();
-    ctx.globalAlpha = 1;
-    txt(l[0], lx + 50, y + 38, 11.5, '#eaf6f8', 'center', 800);
-  });
-  txt('LAYANG-3 · NARA ATOLL · borrowed strut lifts left, hold 3°R', 712, y + 76, 13.5, '#ffd678', 'left', 700);
-  footerScale(H - 14);
-}
-function minimap(x, y, w, h, prog) {
-  panel(x, y, w, h, 'LAGOON CHART');
-  const pts = [[.14, .78], [.3, .6], [.44, .68], [.58, .44], [.72, .52], [.88, .3]];
-  ctx.save(); rr(x + 8, y + 36, w - 16, h - 46, 8); ctx.clip();
-  const g = ctx.createLinearGradient(x, y, x, y + h);
-  g.addColorStop(0, '#1b7f96'); g.addColorStop(1, '#0d546e');
-  ctx.fillStyle = g; ctx.fillRect(x + 8, y + 36, w - 16, h - 46);
-  for (const q of [[.2, .3, 26], [.62, .78, 32], [.85, .62, 22], [.4, .22, 18]]) {
-    ctx.fillStyle = '#2c9957';
-    ctx.beginPath(); ctx.ellipse(x + q[0] * w, y + 36 + q[1] * (h - 46), q[2], q[2] * .42, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = '#f2d492'; ctx.lineWidth = 2.4; ctx.stroke();
-  }
-  ctx.strokeStyle = '#ffd678'; ctx.lineWidth = 2.6; ctx.setLineDash([6, 5]);
-  ctx.beginPath();
-  pts.forEach((q, i) => { const px = x + q[0] * w, py = y + 36 + q[1] * (h - 46);
-    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
-  ctx.stroke(); ctx.setLineDash([]);
-  pts.forEach((q, i) => {
-    ctx.beginPath(); ctx.arc(x + q[0] * w, y + 36 + q[1] * (h - 46), 7, 0, TAU);
-    ctx.fillStyle = i < 6 ? '#ffb02e' : '#5d7d99'; ctx.fill();
-    txt(String(i + 1), x + q[0] * w, y + 37 + q[1] * (h - 46), 10.5, '#122c3e', 'center', 900);
-  });
-  const mx = x + (.14 + prog * .74) * w, my = y + 36 + (.78 - prog * .48) * (h - 46);
-  ctx.save(); ctx.translate(mx, my); ctx.rotate(-.5);
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-8, 6); ctx.lineTo(-4, 0); ctx.lineTo(-8, -6);
-  ctx.closePath(); ctx.fill(); ctx.restore();
-  ctx.restore();
-  txt('Nara tower ◆', x + w - 12, y + h - 14, 12.5, '#ffe9b0', 'right', 700);
-}
-function checklist(x, y, rows, title) {
-  panel(x, y, 252, 40 + rows.length * 27, title || 'SORTIE 24 / 24');
-  rows.forEach((r, i) => {
-    const ry = y + 52 + i * 27;
-    ctx.beginPath(); ctx.arc(x + 22, ry, 8, 0, TAU);
-    ctx.fillStyle = r[2] ? '#ffb02e' : '#2c9957'; ctx.fill();
-    txt(r[2] ? '!' : '✓', x + 22, ry + 1, 12, '#ffffff', 'center', 900);
-    txt(r[0], x + 40, ry, 14.5, '#cfe8ee', 'left', 600);
-    txt(r[1], x + 238, ry, 15, '#ffffff', 'right', 800);
-  });
-}
-function radioCard(x, y, name, role, quote, skin, hair, shirt) {
-  panel(x, y, 372, 76);
-  avatar(x + 42, y + 38, 27, skin, hair, shirt);
-  txt(name + ' · ' + role, x + 82, y + 22, 15, '#ffd678', 'left', 800);
-  txt('“' + quote + '”', x + 82, y + 48, 15.5, '#ffffff', 'left', 600, true);
-}
-/* ---------- COVER (3D scene under this HUD) ---------- */
-function drawCoverHUD(t, state) {
-  ctx.clearRect(0, 0, W, H);
-  /* title block */
-  ctx.save();
-  ctx.shadowColor = 'rgba(6,30,44,.65)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
-  txt('HALCYON RUN', 34, 58, 66, '#ffd21f', 'left', 900);
-  ctx.restore();
-  ctx.strokeStyle = 'rgba(122,60,0,.85)'; ctx.lineWidth = 1.6;
-  ctx.font = '900 66px system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.strokeText('HALCYON RUN', 34, 58);
-  txt(MANTRA, 37, 102, 21, '#ffffff', 'left', 700, true);
-  txt('Lagoon mail in LAYANG-3 — thread ring 6 before landfall.', 37, 128, 16.5, '#eaf6f8', 'left', 600);
-  clockBadge(W - 286, 22, true);
-  let cx = 540;
-  cx += chip(cx, 24, 'SPEED', '96 KT IN BAND', '#7fe0a8') + 10;
-  chip(cx, 62, 'ALT', '1,240 FT');
-  checklist(20, 196, [
-    ['Ring gate', '6 / 6'], ['Mail sacks', '9 dry'], ['Fuel', '38 kg'],
-    ['Borrowed strut', 'QUIRK', 1], ['Donor LAYANG-2', 'GROUNDED', 1],
-  ]);
-  minimap(W - 248, 196, 228, 178, state ? state.prog : .92);
-  radioCard(20, H - 202, 'Nara', 'tower', 'Squall at the reef, Layang. Come home.',
-    '#c98a5e', '#2b1c14', '#14707e');
-  /* decision price tag near the ring */
-  panel(880, 402, 252, 92, 'DECISION · AUTO 7s');
-  txt('LAND NOW', 896, 448, 17, '#7fe0a8', 'left', 900);
-  txt('−0 min · 31 kg', 1116, 448, 16, '#ffffff', 'right', 800);
-  txt('GO AROUND', 896, 476, 17, '#ffb02e', 'left', 900);
-  txt('−6 min · 24 kg', 1116, 476, 16, '#ffffff', 'right', 800);
-  instrumentStrip(t, 96, 1240, 128, 38);
-}
-
-/* ---------- SHOT 2 · cockpit, final approach at sunset ---------- */
-function drawCockpit(t) {
-  lagoonScene(t, 430, true);
-  /* runway strip on the water ahead, perspective */
-  ctx.fillStyle = 'rgba(20,52,66,.85)';
-  ctx.beginPath(); ctx.moveTo(560, 430); ctx.lineTo(720, 430);
-  ctx.lineTo(860, 608); ctx.lineTo(420, 608); ctx.closePath(); ctx.fill();
-  for (let i = 0; i < 7; i++) {
-    const yy = 442 + i * 26, ww = 8 + i * 7;
-    ctx.fillStyle = i % 2 ? '#ffe9b0' : '#ffffff';
-    ctx.fillRect(640 - ww / 2, yy, ww, 5 + i * 1.6);
-    ctx.beginPath(); ctx.arc(640 - 78 - i * 26, yy + 4, 4.5, 0, TAU);
-    ctx.fillStyle = '#ffd21f'; ctx.fill();
-    ctx.beginPath(); ctx.arc(640 + 78 + i * 26, yy + 4, 4.5, 0, TAU); ctx.fill();
-  }
-  ringTorus(640, 300, 128, 158, 'back', t);
-  ringTorus(640, 300, 128, 158, 'front', t);
-  /* rain streaks on the glass */
-  ctx.strokeStyle = 'rgba(230,246,252,.55)'; ctx.lineWidth = 2;
-  for (let i = 0; i < 40; i++) {
-    const rx = (i * 167 + t * 60) % W, ry = (i * 89 + t * 260) % 470;
-    ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 5, ry + 30 + (i % 4) * 9); ctx.stroke();
-  }
-  /* canopy frame + glareshield (no hands, empty yoke) */
-  ctx.fillStyle = '#10242f';
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, 54);
-  ctx.quadraticCurveTo(640, 118, 0, 54); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(150, 0); ctx.lineTo(66, 608); ctx.lineTo(0, 608);
-  ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(W, 0); ctx.lineTo(1130, 0); ctx.lineTo(1214, 608); ctx.lineTo(W, 608);
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#c8a24e'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(150, 0); ctx.lineTo(66, 608); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(1130, 0); ctx.lineTo(1214, 608); ctx.stroke();
-  const dash = ctx.createLinearGradient(0, 520, 0, 608);
-  dash.addColorStop(0, '#1b3a4c'); dash.addColorStop(1, '#0a1f2c');
-  ctx.fillStyle = dash; ctx.fillRect(0, 520, W, 88);
-  ctx.fillStyle = '#c8a24e'; ctx.fillRect(0, 520, W, 2.4);
-  /* yoke, empty, turned 3° right against the borrowed-strut lift */
-  ctx.save(); ctx.translate(640, 612); ctx.rotate(.052 + Math.sin(t * 7) * .006);
-  ctx.strokeStyle = '#0a141c'; ctx.lineWidth = 17; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-118, -34); ctx.quadraticCurveTo(0, 26, 118, -34); ctx.stroke();
-  ctx.strokeStyle = '#33566b'; ctx.lineWidth = 11;
-  ctx.beginPath(); ctx.moveTo(-118, -36); ctx.quadraticCurveTo(0, 22, 118, -36); ctx.stroke();
-  ctx.fillStyle = '#122c3e'; rr(-34, -30, 68, 44, 10); ctx.fill();
-  ctx.strokeStyle = '#c8a24e'; ctx.lineWidth = 2; rr(-34, -30, 68, 44, 10); ctx.stroke();
-  txt('3°R', 0, -8, 17, '#ffd678', 'center', 900);
-  ctx.restore();
-  txt('FINAL APPROACH · NARA ATOLL', 640, 40, 30, '#ffd21f', 'center', 900);
-  clockBadge(28, 128, false);
-  checklist(28, 212, [
-    ['Gear / step', 'DOWN'], ['Flaps', 'FULL'], ['Mail sacks', '9 dry'],
-    ['Crosswind', '18 KT', 1], ['Borrowed strut', '3°R', 1],
-  ], 'LANDING CHECK');
-  /* PFD */
-  panel(300, 396, 196, 112, 'PFD');
-  ctx.save(); rr(310, 432, 176, 66, 8); ctx.clip();
-  ctx.fillStyle = '#3d8fc4'; ctx.fillRect(310, 432, 176, 33);
-  ctx.fillStyle = '#8a5a33'; ctx.fillRect(310, 465, 176, 33);
-  ctx.strokeStyle = '#ffd21f'; ctx.lineWidth = 3.4;
-  ctx.beginPath(); ctx.moveTo(348, 465); ctx.lineTo(386, 465); ctx.lineTo(398, 476);
-  ctx.lineTo(410, 465); ctx.lineTo(448, 465); ctx.stroke(); ctx.restore();
-  txt('96 KT', 322, 448, 15, '#ffffff', 'left', 800);
-  txt('1,240', 474, 448, 15, '#ffffff', 'right', 800);
-  /* decision card, priced in minutes and fuel */
-  panel(872, 150, 380, 196, 'DECISION · AUTO 7s · ' + CLOCK);
-  rr(890, 196, 344, 62, 10); ctx.fillStyle = 'rgba(44,153,87,.32)'; ctx.fill();
-  ctx.strokeStyle = '#7fe0a8'; ctx.lineWidth = 2; rr(890, 196, 344, 62, 10); ctx.stroke();
-  txt('1 · LAND NOW', 906, 218, 21, '#ffffff', 'left', 900);
-  txt('−0 min · 31 kg', 1218, 218, 17, '#7fe0a8', 'right', 800);
-  txt('crosswind 18 kt, spray on the step', 906, 242, 14.5, '#cfe8ee', 'left', 600);
-  rr(890, 268, 344, 62, 10); ctx.fillStyle = 'rgba(245,155,35,.26)'; ctx.fill();
-  ctx.strokeStyle = '#ffb02e'; rr(890, 268, 344, 62, 10); ctx.stroke();
-  txt('2 · GO AROUND', 906, 290, 21, '#ffffff', 'left', 900);
-  txt('−6 min · 24 kg', 1218, 290, 17, '#ffb02e', 'right', 800);
-  txt('squall lands ' + CLOCK + ' — you land after it', 906, 314, 14.5, '#ffe9b0', 'left', 600);
-  /* damage chips */
-  let dx = 872;
-  dx += chip(dx, 362, 'FLOAT', '62%', '#ffb02e') + 10;
-  dx += chip(dx, 362, 'WING', '84%') + 10;
-  chip(dx, 362, 'ENGINE', '78%');
-  radioCard(872, 410, 'Nara', 'tower', 'Wind is yours, Layang. Bring her home.',
-    '#c98a5e', '#2b1c14', '#14707e');
-  instrumentStrip(t, 96, 1240, 128, 38);
-}
-/* ---------- SHOT 3 · campaign sortie book ---------- */
-function drawCampaign(t) {
-  lagoonScene(t, 470, false);
-  ctx.fillStyle = 'rgba(6,26,38,.45)'; ctx.fillRect(0, 0, W, H);
-  txt('HALCYON RUN · CAMPAIGN', 34, 46, 40, '#ffd21f', 'left', 900);
-  txt('Day 25 of 25 · sortie 24 of 24 · squall landfall ' + CLOCK, 36, 82, 17, '#ffffff', 'left', 700);
-  clockBadge(W - 252, 20, false);
-  minimap(28, 112, 430, 330, .92);
-  /* fleet status */
-  panel(28, 458, 430, 140, 'FLEET · BORROWED PARTS');
-  AIRCRAFT.forEach((a, i) => {
-    const ry = 498 + i * 34;
-    txt(a.id, 48, ry, 17, '#ffffff', 'left', 900);
-    txt(a.role, 168, ry, 14.5, '#9fd8e4', 'left', 600);
-    const col = a.state === 'GROUNDED' ? '#ff5a4d' : a.state === 'PATCHED' ? '#ffb02e' : '#7fe0a8';
-    rr(330, ry - 14, 112, 28, 7); ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.stroke();
-    txt(a.state, 386, ry, 14, col, 'center', 900);
-  });
-  /* sortie book */
-  panel(482, 112, 770, 330, 'SORTIE BOOK · JOB / HAZARD / MEDAL');
-  const rows = SORTIES.filter(s => s.day === 25 && s.craft === 'LAYANG-3').slice(17, 24);
-  txt('SORTIE', 506, 156, 13, '#9fd8e4', 'left', 800);
-  txt('ROUTE', 590, 156, 13, '#9fd8e4', 'left', 800);
-  txt('JOB', 836, 156, 13, '#9fd8e4', 'left', 800);
-  txt('HAZARD', 990, 156, 13, '#9fd8e4', 'left', 800);
-  txt('MEDAL', 1232, 156, 13, '#9fd8e4', 'right', 800);
-  rows.forEach((s, i) => {
-    const ry = 186 + i * 36;
-    if (i === rows.length - 1) { rr(496, ry - 16, 742, 32, 8);
-      ctx.fillStyle = 'rgba(255,210,31,.16)'; ctx.fill(); }
-    txt('#' + s.sortie, 506, ry, 16, '#ffd678', 'left', 900);
-    txt(s.from + ' → ' + s.to, 590, ry, 15, '#ffffff', 'left', 600);
-    txt(s.job, 836, ry, 15, '#cfe8ee', 'left', 600);
-    txt(s.hazard, 990, ry, 15, '#ffb3a7', 'left', 600);
-    txt('★ ' + s.medal, 1232, ry, 15, '#ffe9b0', 'right', 700);
-  });
-  /* what happened */
-  panel(482, 458, 770, 140, 'WHAT HAPPENED · LAST SORTIE');
-  txt('GRADE', 510, 506, 15, '#9fd8e4', 'left', 800);
-  txt('A', 512, 552, 62, '#ffd21f', 'left', 900);
-  txt('Rings 6/6 · beat landfall by 0:47 · mail dry', 596, 512, 18, '#ffffff', 'left', 800);
-  txt('Borrowed strut held. Donor LAYANG-2 stayed GROUNDED —', 596, 542, 16, '#cfe8ee', 'left', 600);
-  txt('her wing bought your homecoming. ' + MANTRA, 596, 568, 16, '#ffd678', 'left', 600, true);
-  instrumentStrip(t, 96, 1240, 128, 38);
-}
-/* ---------- SHOT 4 · turnaround, pick 1 of 3 ---------- */
-function drawTurnaround(t) {
-  lagoonScene(t, 452, true);
-  txt('TURNAROUND · PICK 1 OF 3', 34, 48, 42, '#ffd21f', 'left', 900);
-  txt('What you don\'t fix, you fly tomorrow. Squall landfall ' + CLOCK + '.', 36, 84, 17, '#ffffff', 'left', 700);
-  clockBadge(W - 252, 20, false);
-  /* donor grounded on the dock, tag visible */
-  panel(28, 118, 400, 238, 'AIRFRAME · LAYANG-3');
-  const parts = [['Wing rib', '84%', 'holds 3° right'], ['Float step', '62%', 'spray at 40 kt'],
-    ['Engine', '78%', 'rough at idle'], ['Borrowed strut', 'QUIRK', 'lifts left'],
-    ['Radio', '63%', 'Nara fades past reef']];
-  parts.forEach((q, i) => {
-    const ry = 162 + i * 38;
-    txt(q[0], 48, ry, 16, '#ffffff', 'left', 700);
-    txt(q[1], 240, ry, 16, q[1] === 'QUIRK' ? '#ffb02e' : '#7fe0a8', 'right', 900);
-    txt(q[2], 408, ry, 13.5, '#9fd8e4', 'right', 600);
-  });
-  radioCard(28, 372, 'Bimo Hart', 'rigger', 'Borrow her strut. She\'ll forgive you.',
-    '#a06a42', '#17110c', '#c93b2e');
-  rr(28, 462, 400, 52, 10); ctx.fillStyle = 'rgba(58,8,10,.85)'; ctx.fill();
-  ctx.strokeStyle = '#ff5a4d'; ctx.lineWidth = 2; rr(28, 462, 400, 52, 10); ctx.stroke();
-  txt('LAYANG-2 · DONOR · GROUNDED', 228, 488, 19, '#ffb3a7', 'center', 900);
-  /* three priced choices */
-  const cards = [
-    ['1 · FIX IT', '−18 min', 'New strut, true rigging.', 'Land after the squall.', '#7fe0a8'],
-    ['2 · BORROW IT', '−0 min', 'LAYANG-2 strut, free now.', 'Donor grounded, quirk rides.', '#ffb02e'],
-    ['3 · FLY IT BROKEN', '−0 min', 'Keep the bent strut.', 'Fault persists tomorrow.', '#ff5a4d'],
-  ];
-  cards.forEach((c, i) => {
-    const x = 456 + i * 268, y = 118;
-    panel(x, y, 252, 300);
-    ctx.fillStyle = c[4]; ctx.fillRect(x + 14, y + 16, 224, 5);
-    txt(c[0], x + 126, y + 58, 23, '#ffffff', 'center', 900);
-    txt(c[1], x + 126, y + 112, 40, c[4], 'center', 900);
-    txt(c[2], x + 126, y + 162, 15.5, '#eaf6f8', 'center', 600);
-    txt(c[3], x + 126, y + 192, 15.5, '#cfe8ee', 'center', 600);
-    rr(x + 36, y + 232, 180, 44, 10); ctx.strokeStyle = c[4]; ctx.lineWidth = 2; ctx.stroke();
-    txt('CHOOSE ' + (i + 1), x + 126, y + 255, 17, c[4], 'center', 900);
-  });
-  panel(456, 438, 796, 76, 'NEXT SORTIE');
-  txt('#24 · Nara Atoll → Karang Layang · mail sacks · hazard: squall wall · ★ Gold Wake',
-    480, 486, 17, '#ffffff', 'left', 700);
-  instrumentStrip(t, 0, 0, 128, 38);
-}
-
-/* ---------- playable loop ---------- */
+const glCanvas = document.getElementById('gl');
+const hud = document.getElementById('hud');
+const ctx = hud.getContext('2d');
+const scene = new Scene(glCanvas);
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
-const scene3d = initCover3D(glCv);
-const S = { mode: shot || 'cover', t: 2.4, lift: 0, bank: 0, prog: .92,
-  rings: 6, fuel: 38, msg: '', sortie: 24 };
-try {
-  const saved = JSON.parse(localStorage.getItem('halcyon-run') || 'null');
-  if (saved && !shot) { S.sortie = saved.sortie || 24; S.fuel = saved.fuel || 38; }
-} catch (e) { /* private mode: play unsaved */ }
-function save() {
-  try { localStorage.setItem('halcyon-run',
-    JSON.stringify({ sortie: S.sortie, fuel: S.fuel })); } catch (e) { /* unsaved */ }
+if (shot) document.getElementById('help').style.display = 'none';
+const INK = '#0b2233', PANEL = 'rgba(8,34,48,0.88)', GOLD = '#ffc21c', RED = '#ff3b30',
+  TEAL = '#17b6a4', CREAM = '#fdf6e3', MUT = '#b9d4de', GREEN = '#3ddc84', AMBER = '#ffb02e';
+const F = (w, s) => `${w} ${s}px "Segoe UI", "Noto Sans", Arial, sans-serif`;
+
+function rr(x, y, w, h, r, fill, stroke) {
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
 }
-const keys = {};
-addEventListener('keydown', e => {
-  keys[e.key.toLowerCase()] = true;
-  if (shot) return;
-  if (S.mode === 'cover' && (e.key === ' ' || e.key === 'Enter')) startFlight();
-  else if (S.mode === 'approach' && e.key === '1') decide(true);
-  else if (S.mode === 'approach' && e.key === '2') decide(false);
-  else if (S.mode === 'turnaround' && '123'.includes(e.key)) pick(+e.key);
-  else if (S.mode === 'campaign' && (e.key === ' ' || e.key === 'Enter')) {
-    S.mode = 'cover'; S.msg = '';
+function txt(s, x, y, font, col = CREAM, align = 'left') {
+  ctx.font = font; ctx.fillStyle = col; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(s, x, y);
+}
+function outlined(s, x, y, font, fill, align = 'center') {
+  ctx.font = font; ctx.textAlign = align; ctx.lineJoin = 'round';
+  ctx.strokeStyle = INK; ctx.lineWidth = 10; ctx.strokeText(s, x, y);
+  ctx.fillStyle = fill; ctx.fillText(s, x, y);
+}
+function avatar(x, y, r, skin, hair, hat) {
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.clip();
+  ctx.fillStyle = '#f7c873'; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(x, y + r * 0.12, r * 0.58, 0, 7); ctx.fill();
+  ctx.fillStyle = hair; ctx.beginPath(); ctx.arc(x, y - r * 0.28, r * 0.62, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = hat; ctx.fillRect(x - r * 0.78, y - r * 0.52, r * 1.56, r * 0.30);
+  ctx.fillStyle = INK;
+  ctx.beginPath(); ctx.arc(x - r * 0.22, y + r * 0.10, r * 0.07, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + r * 0.22, y + r * 0.10, r * 0.07, 0, 7); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 2.4; ctx.beginPath();
+  ctx.arc(x, y + r * 0.30, r * 0.26, 0.25, Math.PI - 0.25); ctx.stroke();
+  ctx.strokeStyle = '#123'; ctx.lineWidth = 3; ctx.beginPath();
+  ctx.arc(x, y, r * 0.82, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke(); // headset band
+  ctx.restore();
+  ctx.strokeStyle = GOLD; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+}
+function gauge(x, y, r, label, value, frac, unit) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7);
+  ctx.fillStyle = '#10222e'; ctx.fill();
+  ctx.strokeStyle = '#c9a86a'; ctx.lineWidth = 4; ctx.stroke();
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, r - 5, 0, 7); ctx.clip();
+  const g = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+  g.addColorStop(0, 'rgba(255,255,255,0.20)'); g.addColorStop(0.45, 'rgba(255,255,255,0.02)');
+  ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.restore();
+  for (let i = 0; i <= 10; i++) {
+    const a = Math.PI * 0.75 + i / 10 * Math.PI * 1.5;
+    ctx.strokeStyle = i % 5 === 0 ? CREAM : MUT; ctx.lineWidth = i % 5 === 0 ? 3 : 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(a) * (r - 12), y + Math.sin(a) * (r - 12));
+    ctx.lineTo(x + Math.cos(a) * (r - 5), y + Math.sin(a) * (r - 5)); ctx.stroke();
   }
-});
-addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
-cv.addEventListener('pointerdown', e => {
-  if (shot) return;
-  const r = cv.getBoundingClientRect();
-  const x = (e.clientX - r.left) / r.width * W;
-  if (S.mode === 'cover') startFlight();
-  else if (S.mode === 'approach') decide(x < W / 2);
-  else if (S.mode === 'turnaround') pick(x < 724 ? 1 : x < 992 ? 2 : 3);
-  else if (S.mode === 'campaign') { S.mode = 'cover'; S.msg = ''; }
-});
-function startFlight() {
-  S.mode = 'flight'; S.prog = 0; S.rings = 0; S.lift = 0; S.bank = 0;
-  S.msg = 'Steer with arrows / WASD — thread all 6 rings before ' + CLOCK + '!';
+  const a = Math.PI * 0.75 + Math.max(0, Math.min(1, frac)) * Math.PI * 1.5;
+  ctx.strokeStyle = GOLD; ctx.lineWidth = 4; ctx.beginPath();
+  ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * (r - 14), y + Math.sin(a) * (r - 14)); ctx.stroke();
+  ctx.fillStyle = CREAM; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill();
+  txt(label, x, y + r - 16, F(700, 12), MUT, 'center');
+  txt(value, x, y + r + 2, F(800, 17), CREAM, 'center');
+  if (unit) txt(unit, x, y - r + 20, F(700, 11), MUT, 'center');
 }
-function decide(landNow) {
-  S.fuel = landNow ? 31 : 24;
-  S.msg = landNow ? 'You greased the step at ' + CLOCK + '. Mail dry. Grade A.'
-    : 'Go-around flown; the squall landed first. Grade B.';
-  S.mode = 'turnaround'; save();
+function chip(x, y, w, title, sub, col) {
+  rr(x, y, w, 52, 9, PANEL, 'rgba(255,255,255,0.25)');
+  ctx.fillStyle = col; ctx.fillRect(x, y + 8, 6, 36);
+  txt(title, x + 16, y + 24, F(800, 19), col);
+  txt(sub, x + 16, y + 44, F(600, 14), MUT);
 }
-function pick(n) {
-  S.msg = ['Fixed true — but the squall beat you home.',
-    'Borrowed strut fitted. LAYANG-2 stays GROUNDED; hold 3° right.',
-    'You fly it broken. The fault rides tomorrow.'][n - 1];
-  S.sortie = S.sortie >= 24 ? 1 : S.sortie + 1;
-  S.mode = 'campaign'; save();
-}
-function drawFlight(t, dt) {
-  const up = keys['arrowup'] || keys['w'], down = keys['arrowdown'] || keys['s'];
-  const left = keys['arrowleft'] || keys['a'], right = keys['arrowright'] || keys['d'];
-  if (up) S.lift = Math.min(1.6, S.lift + dt * 2.2);
-  if (down) S.lift = Math.max(-1.4, S.lift - dt * 2.2);
-  S.bank += ((right ? -.3 : left ? .3 : 0) - S.bank) * Math.min(1, dt * 5);
-  S.prog += dt / 26;
-  const gate = Math.min(6, Math.floor(S.prog * 6) + (S.prog > .02 ? 1 : 0));
-  if (gate > S.rings) {
-    S.rings = gate;
-    S.msg = 'Ring ' + gate + ' / 6 threaded — ' + (6 - gate) + ' to home.';
+function minimap(x, y, w, h) {
+  rr(x, y, w, h, 12, 'rgba(9,58,74,0.92)', 'rgba(255,255,255,0.35)');
+  const isles = [[.2,.3,.13],[.42,.2,.10],[.62,.34,.15],[.82,.22,.11],[.3,.62,.12],
+    [.55,.58,.09],[.76,.66,.13],[.16,.82,.09],[.45,.84,.11],[.88,.5,.08]];
+  for (const [ix, iy, ir] of isles) {
+    ctx.fillStyle = '#57b06a'; ctx.beginPath();
+    ctx.ellipse(x + ix * w, y + iy * h, ir * w, ir * h * 0.72, ix * 3, 0, 7); ctx.fill();
+    ctx.fillStyle = '#8fd694'; ctx.beginPath();
+    ctx.ellipse(x + ix * w - 3, y + iy * h - 3, ir * w * 0.6, ir * h * 0.42, ix * 3, 0, 7); ctx.fill();
   }
-  scene3d.render(t, S.lift, S.bank);
+  ctx.strokeStyle = GOLD; ctx.lineWidth = 3; ctx.setLineDash([7, 6]); ctx.beginPath();
+  ctx.moveTo(x + w * 0.14, y + h * 0.86); ctx.lineTo(x + w * 0.82, y + h * 0.20); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(x + w * 0.52, y + h * 0.50, 7, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.fillStyle = 'rgba(70,88,110,0.85)'; ctx.beginPath();
+  ctx.ellipse(x + w * 0.10, y + h * 0.28, w * 0.16, h * 0.30, 0.2, 0, 7); ctx.fill();
+  txt('⚡', x + w * 0.10, y + h * 0.34, F(800, 22), GOLD, 'center');
+}
+function tape(x, y, label, vals, big, unit) {
+  rr(x, y, 92, 196, 12, PANEL, 'rgba(255,255,255,0.3)');
+  txt(label, x + 46, y + 26, F(800, 15), MUT, 'center');
+  txt(vals[0], x + 46, y + 62, F(700, 22), MUT, 'center');
+  rr(x + 8, y + 74, 76, 42, 7, null, GOLD);
+  txt(vals[1], x + 46, y + 105, F(900, 30), CREAM, 'center');
+  txt(vals[2], x + 46, y + 146, F(700, 22), MUT, 'center');
+  txt(big, x + 46, y + 186, F(900, 30), CREAM, 'center');
+  if (unit) txt(unit, x + 46, y + 196 + 22, F(800, 14), GREEN, 'center');
+}
+function decisionCard(x, y, w, auto) {
+  rr(x, y, w, 118, 12, 'rgba(40,14,10,0.90)', RED);
+  txt(`DECISION · AUTO ${auto}s`, x + 16, y + 28, F(900, 19), AMBER);
+  txt('LAND NOW', x + 16, y + 62, F(900, 23), GREEN);
+  txt('−0 min · 31 kg', x + w - 14, y + 62, F(700, 15), CREAM, 'right');
+  txt('GO AROUND', x + 16, y + 98, F(900, 23), RED);
+  txt('−6 min · 24 kg', x + w - 14, y + 98, F(700, 15), CREAM, 'right');
+}
+function instrumentStrip(y) {
+  rr(10, y, 1260, 118, 14, 'rgba(24,16,10,0.94)', '#8a6a45');
+  const lamps = ['GEAR UP', 'FLAPS UP', 'LANDING LT', 'LOW FUEL', 'STALL', 'HOT ENG'];
+  lamps.forEach((s, i) => {
+    const x = 178 + i * 158;
+    rr(x, y + 8, 140, 24, 6, i === 2 ? '#5a3d10' : 'rgba(255,255,255,0.07)', 'rgba(255,255,255,0.18)');
+    txt(s, x + 70, y + 25, F(800, 14), i === 2 ? GOLD : MUT, 'center');
+  });
+  txt('INSTRUMENTS', 26, y + 34, F(900, 17), AMBER);
+  txt('● PANEL LIGHTS ON', 26, y + 58, F(700, 13), GREEN);
+  txt('LAYANG-3', 26, y + 92, F(900, 30), CREAM);
+  gauge(248, y + 66, 40, 'AIRSPEED', '96', 0.48, 'KT');
+  // attitude ball
+  ctx.beginPath(); ctx.arc(352, y + 66, 40, 0, 7); ctx.fillStyle = '#3d8bc2'; ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(352, y + 66, 40, 0, 7); ctx.clip();
+  ctx.translate(352, y + 66); ctx.rotate(-0.52);
+  ctx.fillStyle = '#8a5a33'; ctx.fillRect(-50, 2, 100, 50);
+  ctx.fillStyle = '#fff'; ctx.fillRect(-50, -1, 100, 3); ctx.restore();
+  ctx.strokeStyle = '#c9a86a'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(352, y + 66, 40, 0, 7); ctx.stroke();
+  ctx.strokeStyle = GOLD; ctx.lineWidth = 5; ctx.beginPath();
+  ctx.moveTo(322, y + 66); ctx.lineTo(344, y + 66); ctx.lineTo(352, y + 74);
+  ctx.lineTo(360, y + 66); ctx.lineTo(382, y + 66); ctx.stroke();
+  txt('ATTITUDE', 352, y + 112, F(700, 12), MUT, 'center');
+  gauge(456, y + 66, 40, 'ALT · FT', '1,240', 0.62);
+  gauge(560, y + 66, 40, 'TURN COORD', '30° R', 0.78);
+  gauge(664, y + 66, 40, 'HEADING', '117°', 0.33);
+  gauge(768, y + 66, 40, 'VERT SPEED', '0', 0.5);
+  gauge(856, y + 50, 25, 'FUEL L', '29', 0.58);
+  gauge(856, y + 90, 18, 'HULL', '88%', 0.88);
+  gauge(928, y + 50, 25, 'FUEL R', '29', 0.58);
+  gauge(928, y + 90, 18, 'ENG', '76%', 0.76);
+  rr(984, y + 40, 262, 66, 10, 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0.25)');
+  txt('THROTTLE', 1115, y + 64, F(900, 19), AMBER, 'center');
+  txt('BEST RANGE', 1010, y + 94, F(700, 12), MUT, 'center');
+  rr(1052, y + 80, 150, 12, 6, '#33424e');
+  rr(1052, y + 80, 108, 12, 6, TEAL);
+  ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(1160, y + 86, 13, 0, 7); ctx.fill();
+  txt('72%', 1224, y + 94, F(900, 22), CREAM, 'right');
+}
+function footerScale() {
+  ctx.fillStyle = 'rgba(6,24,36,0.92)'; ctx.fillRect(0, H - 26, W, 26);
+  txt(`24 sorties × 3 aircraft × 25 days = ${FLIGHTS.toLocaleString('en-US')} flights · ${RINGS} rings · ${REFITS.length} refits · ${FEATS.length} feats · 96 KT IN BAND · 1,240 FT · BINGO +19 kg`,
+    W / 2, H - 7, F(800, 17), GOLD, 'center');
+}
+
+// ---------- COVER ----------
+function drawCover(st) {
   ctx.clearRect(0, 0, W, H);
-  txt('HALCYON RUN · SORTIE ' + S.sortie + ' / 24', 34, 44, 34, '#ffd21f', 'left', 900);
-  clockBadge(W - 252, 20, false);
-  let cx = 560;
-  cx += chip(cx, 24, 'RINGS', S.rings + ' / 6', '#7fe0a8') + 10;
-  chip(cx, 24, 'SPEED', '96 KT · IN BAND');
-  panel(340, H - 196, 600, 64);
-  txt(S.msg, 640, H - 164, 18, '#ffffff', 'center', 700);
-  instrumentStrip(t, 96, 1240 + Math.round(S.lift * 160), 128, S.fuel);
-  if (S.prog >= 1) { S.mode = 'approach'; S.rings = 6; }
+  // mission checklist, top-left
+  rr(14, 12, 372, 196, 14, PANEL, 'rgba(255,255,255,0.3)');
+  txt('LAYANG-3 · SORTIE 1 · STAGE 1/2', 32, 42, F(900, 19), GOLD);
+  txt('Thread the 6 rings', 32, 80, F(900, 34), CREAM);
+  txt('Progress 2 / 6 · 4 to go   ◎ 2,450 cr', 32, 108, F(700, 18), MUT);
+  const checks = [['Leave Tern Cay', 1], ['Thread ring 3 of 6', 0],
+    ['Fuel above bingo', 1], ['Home before the squall', 0]];
+  checks.forEach(([s, done], i) => {
+    const y = 132 + i * 21;
+    ctx.strokeStyle = done ? GREEN : MUT; ctx.lineWidth = 2.4;
+    ctx.strokeRect(32, y - 14, 16, 16);
+    if (done) { ctx.beginPath(); ctx.moveTo(35, y - 6); ctx.lineTo(39, y - 1);
+      ctx.lineTo(47, y - 13); ctx.stroke(); }
+    txt(s, 58, y, F(700, 18), done ? GREEN : CREAM);
+  });
+  // squall clock, top-centre
+  rr(412, 12, 456, 78, 14, PANEL, RED);
+  txt('SQUALL LANDFALL IN', 432, 44, F(900, 20), '#ff8a7a');
+  txt('PHASE 3/3 · THE WALL · 1.4 NM', 432, 72, F(700, 15), MUT);
+  txt(CLOCK, 852, 70, F(900, 56), RED, 'right');
+  rr(402, 98, 476, 34, 9, PANEL);
+  '7 8 E 10 11 12 13 14 15 16 17 S'.split(' ').forEach((s, i) =>
+    txt(s, 430 + i * 36, 122, F(800, 17), s === 'E' || s === 'S' ? GOLD : CREAM, 'center'));
+  txt('117°', 640, 152, F(800, 17), CREAM, 'center');
+  minimap(1086, 12, 180, 132);
+  txt('TERN CAY · HOME 0.7 NM', 1266, 168, F(800, 15), CREAM, 'right');
+  // title over the scene
+  outlined('HALCYON RUN', 640, 222, F(900, 74), GOLD);
+  rr(430, 234, 420, 40, 20, 'rgba(8,34,48,0.85)');
+  txt('Borrow a wing, beat the squall home.', 640, 262, F(800, 21), CREAM, 'center');
+  tape(14, 262, 'KT', ['106', '96', '86'], '96', 'IN BAND');
+  tape(1174, 262, 'FT AGL', ['1,340', '1,240', '1,140'], '1,240');
+  rr(742, 292, 372, 44, 10, PANEL);
+  txt('RING 3/6 · 438 m · 0.24 NM · ≤130 KT', 760, 321, F(800, 20), CREAM);
+  chip(14, 470, 252, 'CLEAN TURN · 30° BANK', '+8,400 ON SPEED · ON RAILS ×1.5', GREEN);
+  chip(372, 470, 168, 'FLOAT 62%', 'pulls left', AMBER);
+  chip(550, 470, 168, 'ENGINE 76%', 'thrust −11%', AMBER);
+  chip(728, 470, 252, 'BORROWED STRUT', 'lifts left · hold 3° right', GOLD);
+  decisionCard(990, 464, 276, st.auto);
+  rr(990, 416, 276, 40, 10, PANEL);
+  txt('SCORE', 1006, 442, F(800, 16), MUT);
+  txt('111,100', 1252, 444, F(900, 29), CREAM, 'right');
+  // radio
+  rr(14, 528, 640, 42, 10, PANEL);
+  avatar(42, 549, 18, '#c98a5e', '#2b1c12', TEAL);
+  txt(PEOPLE.nara.name, 72, 546, F(900, 15), GOLD);
+  txt(PEOPLE.nara.line, 72, 565, F(700, 17), CREAM);
+  txt('★ Feats 10/60 · Refits 8/96 · BINGO +19', 838, 552, F(800, 17), GOLD, 'center');
+  instrumentStrip(576);
+  footerScale();
 }
-let last = performance.now();
-function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (!shot) S.t += dt;
-  const t = S.t;
-  const showGL = S.mode === 'cover' || S.mode === 'flight';
-  glCv.style.display = showGL ? 'block' : 'none';
-  if (S.mode === 'cover') {
-    scene3d.render(t);
-    drawCoverHUD(t, S);
-    if (!shot) {
-      panel(440, H - 196, 400, 56);
-      txt('▶  CLICK OR PRESS SPACE TO FLY', 640, H - 167, 19, '#ffd21f', 'center', 900);
-    }
-  } else if (S.mode === 'flight') drawFlight(t, shot ? 0 : dt);
-  else if (S.mode === 'approach' || S.mode === 'cockpit') drawCockpit(t);
-  else if (S.mode === 'campaign') {
-    drawCampaign(t);
-    if (S.msg && !shot) { panel(290, 96, 700, 52);
-      txt(S.msg, 640, 123, 17, '#ffd678', 'center', 800); }
-  } else if (S.mode === 'turnaround') {
-    drawTurnaround(t);
-    if (S.msg && !shot) { panel(290, 96, 700, 52);
-      txt(S.msg, 640, 123, 17, '#ffd678', 'center', 800); }
+
+// ---------- COCKPIT ----------
+function drawCockpit(st) {
+  ctx.clearRect(0, 0, W, H);
+  // rain on glass
+  ctx.strokeStyle = 'rgba(220,240,250,0.55)'; ctx.lineWidth = 2;
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 90; i++) {
+    const x = 120 + rnd() * 1040, y = 30 + rnd() * 300, l = 14 + rnd() * 42;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - l * 0.28, y + l); ctx.stroke();
+    ctx.fillStyle = 'rgba(230,245,252,0.8)';
+    ctx.beginPath(); ctx.arc(x - l * 0.28, y + l, 2.4, 0, 7); ctx.fill();
   }
+  // canopy frame + pillars (no hands, no yoke grip in frame)
+  ctx.fillStyle = '#14242f';
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(150, 0); ctx.lineTo(70, 470); ctx.lineTo(0, 560); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(W, 0); ctx.lineTo(1130, 0); ctx.lineTo(1210, 470); ctx.lineTo(W, 560); ctx.closePath(); ctx.fill();
+  ctx.fillRect(0, 0, W, 34);
+  ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(150, 34, 980, 5);
+  outlined('FINAL APPROACH', 640, 152, F(900, 50), CREAM);
+  rr(452, 162, 376, 38, 19, 'rgba(8,34,48,0.85)');
+  txt('TERN CAY WATER LANE · WIND 117° / 18 KT', 640, 187, F(800, 18), GOLD, 'center');
+  rr(412, 12, 456, 78, 14, PANEL, RED);
+  txt('SQUALL LANDFALL IN', 432, 44, F(900, 20), '#ff8a7a');
+  txt('PHASE 3/3 · THE WALL · 1.4 NM', 432, 72, F(700, 15), MUT);
+  txt(CLOCK, 852, 70, F(900, 56), RED, 'right');
+  // PAPI + lane label over the 3D water lane
+  rr(508, 306, 264, 38, 9, PANEL);
+  txt('PAPI ●●○○ · ON GLIDE 3.0°', 640, 331, F(800, 19), GREEN, 'center');
+  chip(104, 356, 230, 'FLOAT 62%', 'pulls left on step', AMBER);
+  chip(946, 356, 230, 'BORROWED STRUT', 'hold 3° right · donor grounded', GOLD);
+  decisionCard(492, 352, 296, st.auto);
+  // glareshield + panel
+  const g = ctx.createLinearGradient(0, 452, 0, 720);
+  g.addColorStop(0, '#2a1d12'); g.addColorStop(0.18, '#1a2b36'); g.addColorStop(1, '#0d1c26');
+  ctx.fillStyle = g; ctx.beginPath();
+  ctx.moveTo(0, 512); ctx.quadraticCurveTo(640, 428, W, 512);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#c9a86a'; ctx.lineWidth = 3; ctx.beginPath();
+  ctx.moveTo(0, 512); ctx.quadraticCurveTo(640, 428, W, 512); ctx.stroke();
+  const lamps = [['GEAR UP', MUT], ['FLAPS 20°', GOLD], ['LANDING LT', GOLD],
+    ['LOW FUEL', RED], ['STALL', MUT], ['HOT ENG', AMBER]];
+  lamps.forEach(([s, c], i) => {
+    const x = 250 + i * 132;
+    rr(x, 486, 120, 26, 6, 'rgba(255,255,255,0.07)', 'rgba(255,255,255,0.2)');
+    txt(s, x + 60, 504, F(800, 14), c, 'center');
+  });
+  gauge(180, 606, 62, 'AIRSPEED · KT', '96', 0.48);
+  // attitude
+  ctx.beginPath(); ctx.arc(340, 606, 62, 0, 7); ctx.fillStyle = '#3d8bc2'; ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(340, 606, 62, 0, 7); ctx.clip();
+  ctx.translate(340, 606); ctx.rotate(-0.10);
+  ctx.fillStyle = '#8a5a33'; ctx.fillRect(-80, 4, 160, 80);
+  ctx.fillStyle = '#fff'; ctx.fillRect(-80, -2, 160, 4);
+  for (const dy of [-28, -14, 18, 32]) ctx.fillRect(-24, dy, 48, 3);
+  ctx.restore();
+  ctx.strokeStyle = '#c9a86a'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.arc(340, 606, 62, 0, 7); ctx.stroke();
+  ctx.strokeStyle = GOLD; ctx.lineWidth = 6; ctx.beginPath();
+  ctx.moveTo(292, 606); ctx.lineTo(328, 606); ctx.lineTo(340, 618);
+  ctx.lineTo(352, 606); ctx.lineTo(388, 606); ctx.stroke();
+  txt('ATTITUDE · 3° R', 340, 682, F(700, 14), MUT, 'center');
+  gauge(500, 606, 62, 'ALTITUDE · FT', '1,240', 0.62);
+  gauge(660, 606, 62, 'HEADING', '117°', 0.33);
+  gauge(820, 606, 62, 'VERT SPEED', '−420', 0.36);
+  gauge(960, 578, 40, 'FUEL · KG', '38', 0.58);
+  gauge(960, 664, 32, 'ENGINE', '76%', 0.76);
+  gauge(1064, 578, 40, 'RPM ×100', '23', 0.72);
+  gauge(1064, 664, 32, 'HULL', '88%', 0.88);
+  rr(1130, 540, 132, 132, 12, 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0.25)');
+  txt('THROTTLE', 1196, 570, F(900, 17), AMBER, 'center');
+  rr(1188, 584, 16, 62, 8, '#33424e'); rr(1188, 602, 16, 44, 8, TEAL);
+  ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(1196, 600, 15, 0, 7); ctx.fill();
+  txt('72%', 1196, 664, F(900, 24), CREAM, 'center');
+  // taped note + radio
+  ctx.save(); ctx.translate(170, 300); ctx.rotate(-0.06);
+  ctx.fillStyle = '#f7e8b8'; ctx.fillRect(-86, -34, 172, 68);
+  txt('BIMO: strut lifts', 0, -8, F(800, 17), '#4a3418', 'center');
+  txt('LEFT — hold 3° R!', 0, 16, F(800, 17), '#4a3418', 'center'); ctx.restore();
+  rr(880, 214, 330, 74, 11, PANEL);
+  avatar(914, 251, 24, '#c98a5e', '#2b1c12', TEAL);
+  txt(PEOPLE.nara.name, 948, 244, F(900, 15), GOLD);
+  txt('“Lane is yours, Layang-3.”', 948, 268, F(700, 17), CREAM);
+  footerScale();
+}
+
+// ---------- CAMPAIGN ----------
+function drawCampaign(st) {
+  ctx.clearRect(0, 0, W, H);
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0d3a52'); g.addColorStop(1, '#08222f');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  outlined('HALCYON RUN · SORTIE BOOK', 640, 58, F(900, 46), GOLD);
+  txt(`Day 7 of 25 · squall landfall ${CLOCK} · every flight priced in minutes and fuel`,
+    640, 90, F(700, 19), MUT, 'center');
+  // named lagoon chart
+  rr(24, 108, 620, 400, 16, 'rgba(10,74,94,0.95)', 'rgba(255,255,255,0.3)');
+  txt('THE HALCYON LAGOON', 48, 140, F(900, 20), GOLD);
+  const nodes = [['Tern Cay', .18, .78, 'HOME'], ['Pelican Reef', .38, .55, 'tower'],
+    ['Karang Layang', .60, .38, 'rings'], ['Laguna Rumbia', .80, .58, 'fuel'],
+    ['Teluk Lumpur', .30, .30, 'mudflat'], ['Bukit Kabut', .72, .20, 'fog'],
+    ['Sawah Lumut', .52, .80, 'paddies'], ['Dermaga Lumut', .88, .82, 'dock']];
+  ctx.strokeStyle = 'rgba(255,194,28,0.75)'; ctx.lineWidth = 3; ctx.setLineDash([8, 7]);
+  ctx.beginPath();
+  nodes.forEach(([, nx, ny], i) => { const x = 24 + nx * 620, y = 108 + ny * 400;
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  ctx.stroke(); ctx.setLineDash([]);
+  for (const [name, nx, ny, tag] of nodes) {
+    const x = 24 + nx * 620, y = 108 + ny * 400;
+    ctx.fillStyle = '#57b06a'; ctx.beginPath(); ctx.ellipse(x, y, 34, 20, nx * 4, 0, 7); ctx.fill();
+    ctx.fillStyle = '#8fd694'; ctx.beginPath(); ctx.ellipse(x - 6, y - 5, 20, 11, nx * 4, 0, 7); ctx.fill();
+    ctx.fillStyle = name === 'Tern Cay' ? RED : GOLD;
+    ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke();
+    txt(name, x, y + 38, F(800, 16), CREAM, 'center');
+    txt(tag, x, y + 56, F(700, 13), MUT, 'center');
+  }
+  ctx.fillStyle = 'rgba(70,88,110,0.9)'; ctx.beginPath();
+  ctx.ellipse(90, 258, 54, 88, 0.25, 0, 7); ctx.fill();
+  txt('⚡ SQUALL', 90, 254, F(900, 17), GOLD, 'center');
+  txt(CLOCK, 90, 280, F(900, 24), RED, 'center');
+  // sortie book rows
+  rr(664, 108, 592, 400, 16, PANEL, 'rgba(255,255,255,0.3)');
+  txt('TODAY · 24 SORTIES · PICK THE NEXT JOB', 688, 140, F(900, 20), GOLD);
+  const rows = SORTIES.filter(s => s.day === 7).slice(0, 6);
+  rows.forEach((s, i) => {
+    const y = 158 + i * 56;
+    rr(680, y, 560, 48, 9, i === 0 ? 'rgba(255,194,28,0.16)' : 'rgba(255,255,255,0.05)',
+      i === 0 ? GOLD : 'rgba(255,255,255,0.14)');
+    txt(`${s.n}. ${s.job}`, 696, y + 21, F(800, 18), CREAM);
+    txt(`${s.from} → ${s.to} · ⚠ ${s.hazard}`, 696, y + 41, F(600, 14), MUT);
+    txt(`${s.pay.toLocaleString('en-US')} cr`, 1224, y + 21, F(900, 18), GOLD, 'right');
+    txt(`fuel ${s.fuelKg} kg · 6 rings`, 1224, y + 41, F(600, 14), MUT, 'right');
+  });
+  txt(`…and 18 more today · ${FLIGHTS.toLocaleString('en-US')} flights a season · ${RINGS} rings · ${REFITS.length} refits · ${FEATS.length} feats`,
+    960, 496, F(700, 15), MUT, 'center');
+  // what happened + fleet
+  rr(24, 522, 620, 158, 16, 'rgba(24,16,10,0.94)', '#8a6a45');
+  txt('WHAT HAPPENED · LAST SORTIE', 48, 552, F(900, 19), AMBER);
+  txt('GRADE', 430, 552, F(800, 15), MUT, 'center');
+  outlined('A', 512, 606, F(900, 72), GREEN);
+  txt('Rings 6/6 · beat the wall by 0:47', 48, 586, F(800, 20), CREAM);
+  txt('Borrowed strut held · float 62% · fuel 31 kg', 48, 616, F(700, 17), MUT);
+  txt('Pay 2,450 cr · feat ★ Beat the Wall II', 48, 644, F(700, 17), GOLD);
+  txt('score 111,100', 512, 640, F(800, 17), MUT, 'center');
+  rr(664, 522, 592, 158, 16, PANEL, 'rgba(255,255,255,0.3)');
+  txt('FLEET · BORROW A PART, GROUND THE DONOR', 688, 552, F(900, 19), GOLD);
+  AIRCRAFT.forEach((a, i) => {
+    const y = 566 + i * 36;
+    const col = a.state === 'GROUNDED' ? RED : a.state === 'PATCHED' ? AMBER : GREEN;
+    txt(a.id, 688, y + 18, F(900, 20), CREAM);
+    txt(a.role, 812, y + 18, F(600, 15), MUT);
+    rr(1010, y, 120, 26, 7, null, col);
+    txt(a.state, 1070, y + 19, F(900, 15), col, 'center');
+    rr(1150, y + 6, 86, 12, 6, '#33424e');
+    rr(1150, y + 6, 86 * a.hull / 100, 12, 6, col);
+  });
+  footerScale(); void st;
+}
+
+// ---------- TURNAROUND ----------
+function drawTurnaround(st) {
+  ctx.clearRect(0, 0, W, H);
+  outlined('TURNAROUND · PICK 1 OF 3', 640, 64, F(900, 50), GOLD);
+  rr(392, 76, 496, 38, 19, 'rgba(8,34,48,0.85)');
+  txt(`Squall landfall ${CLOCK} · every minute is priced`, 640, 101, F(800, 19), CREAM, 'center');
+  chip(24, 24, 240, 'LAYANG-3 · HULL 88%', 'float 62% · engine 76%', AMBER);
+  chip(1016, 24, 240, 'LAYANG-2 · GROUNDED', 'donor · strut already lent', RED);
+  const cards = [
+    ['FIX IT', '−18 MIN', 'Bimo swaps the float strut', 'land 31 kg · no quirk tomorrow', GREEN, 'purse −480 cr'],
+    ['BORROW IT', '−0 MIN', 'Take LAYANG-2’s aileron cable', 'donor stays GROUNDED · lifts left', GOLD, 'hold 3° right'],
+    ['FLY IT BROKEN', '−0 MIN', 'Skip it — the fault rides along', 'float pulls left · −6 min if it worsens', RED, 'fault persists'],
+  ];
+  cards.forEach(([title, price, a, b, col, foot], i) => {
+    const x = 44 + i * 412, y = 470;
+    rr(x, y, 384, 196, 16, 'rgba(8,34,48,0.93)', col);
+    txt(title, x + 24, y + 48, F(900, 30), col);
+    txt(price, x + 360, y + 48, F(900, 30), CREAM, 'right');
+    txt(a, x + 24, y + 92, F(800, 20), CREAM);
+    txt(b, x + 24, y + 124, F(700, 17), MUT);
+    rr(x + 24, y + 140, 336, 36, 9, 'rgba(255,255,255,0.07)');
+    txt(foot, x + 192, y + 165, F(800, 17), col, 'center');
+    txt(`press ${i + 1}`, x + 192, y + 192, F(700, 13), MUT, 'center');
+  });
+  rr(24, 404, 760, 52, 11, PANEL);
+  avatar(56, 430, 21, '#a9713f', '#17100a', CORAL_HAT);
+  txt(PEOPLE.bimo.name, 88, 426, F(900, 15), GOLD);
+  txt(PEOPLE.bimo.line, 88, 448, F(700, 17), CREAM);
+  rr(800, 404, 456, 52, 11, PANEL);
+  txt('NEXT SORTIE · serum run → Pelican Reef', 816, 426, F(800, 17), CREAM);
+  txt('pay 2,450 cr · fuel 31 kg · 6 rings', 816, 448, F(700, 15), MUT);
+  footerScale(); void st;
+}
+const CORAL_HAT = '#e4572e';
+
+// ---------- state + loop ----------
+const S = { screen: shot ? Number(shot) : 1, t: 0, auto: 7, roll: 0.52, pitch: 0,
+  speed: 96, alt: 1240, rings: 2, score: 111100, keys: {}, decided: '' };
+const SHOT_STATE = {
+  1: { camPos: [-9.2, 7.8, 13.2], camLook: [0.6, 1.9, 0],
+       plane: { x: -1.6, y: 3.2, z: 0.4, roll: 0.42, pitch: 0.02, yaw: 0.55 },
+       ring: { x: 2.1, y: 3.55, z: -1.8, yaw: 0.55 } },
+  2: { camPos: [14, 4.9, 25], camLook: [14, 1.6, -24],
+       plane: { x: -60, y: -30, z: -60, roll: 0 }, ring: { x: 14, y: 5.4, z: -11, yaw: Math.PI / 2 } },
+  3: { camPos: [0, 30, 60], camLook: [0, 0, -30],
+       plane: { x: -60, y: -30, z: -60, roll: 0 }, ring: null },
+  4: { camPos: [-12.5, 3.4, 14.5], camLook: [0.4, 1.2, 0],
+       plane: { x: -0.4, y: 2.35, z: 0, roll: 0.03, pitch: 0, yaw: -0.12 },
+       ring: { x: 15, y: 4.4, z: -13, yaw: -0.4 } },
+};
+function frame(now) {
+  S.t = now / 1000;
+  if (!shot) update();
+  const st = SHOT_STATE[S.screen] || SHOT_STATE[1];
+  const live = shot ? st : liveState(st);
+  scene.render(W, H, { ...live, time: shot ? 2.4 : S.t, flash: !!shot });
+  [null, drawCover, drawCockpit, drawCampaign, drawTurnaround][S.screen](S);
   if (!shot) requestAnimationFrame(frame);
 }
+function liveState(st) {
+  if (S.screen !== 1) return st;
+  const bob = Math.sin(S.t * 1.3) * 0.14;
+  return { ...st, plane: { ...st.plane, y: st.plane.y + bob, roll: S.roll,
+      pitch: S.pitch }, camPos: [st.camPos[0], st.camPos[1] + Math.sin(S.t * 0.4) * 0.4, st.camPos[2]] };
+}
+let last = 0;
+function update() {
+  const dt = Math.min(0.05, (performance.now() - last) / 1000 || 0.016); last = performance.now();
+  if (S.keys.ArrowLeft || S.keys.a) S.roll = Math.min(0.9, S.roll + dt * 1.4);
+  if (S.keys.ArrowRight || S.keys.d) S.roll = Math.max(-0.9, S.roll - dt * 1.4);
+  if (S.keys.ArrowUp || S.keys.w) S.pitch = Math.min(0.35, S.pitch + dt);
+  if (S.keys.ArrowDown || S.keys.s) S.pitch = Math.max(-0.35, S.pitch - dt);
+  S.auto = Math.max(0, S.auto - dt);
+  if (S.auto === 0 && !S.decided) { S.decided = 'LAND NOW (auto)'; S.screen = 4; }
+}
+addEventListener('keydown', e => {
+  S.keys[e.key] = true;
+  if (e.key >= '1' && e.key <= '4' && S.screen === 4 && e.key <= '3') {
+    S.screen = 3; S.auto = 7; S.decided = '';
+    try { localStorage.setItem('halcyon-pick', e.key); } catch { /* offline */ }
+  } else if (e.key === 'Enter') {
+    S.screen = S.screen % 4 + 1; S.auto = 7; S.decided = '';
+  } else if (e.key.toLowerCase() === 'l') { S.decided = 'LAND NOW'; S.screen = 4; }
+  else if (e.key.toLowerCase() === 'g') { S.decided = 'GO AROUND'; S.screen = 2; S.auto = 7; }
+});
+addEventListener('keyup', e => { S.keys[e.key] = false; });
+hud.addEventListener('pointerdown', e => {
+  const r = hud.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * W;
+  if (S.screen === 1) { S.decided = x > 990 ? 'LAND NOW' : ''; if (x > 990) S.screen = 4; }
+  else { S.screen = S.screen % 4 + 1; S.auto = 7; }
+});
 requestAnimationFrame(frame);

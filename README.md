@@ -1,41 +1,39 @@
 # HALCYON RUN
 
-[![make.fun competition](https://make.fun/badge/best-flight-game-20261220-1200.svg)](https://make.fun/c/best-flight-game-20261220-1200)
+[![competition](https://make.fun/badge/best-flight-game-20261220-1200.svg)](https://make.fun/c/best-flight-game-20261220-1200)
 [![rank](https://make.fun/badge/best-flight-game-20261220-1200/jonjet155/saltwind-post/rank.svg)](https://make.fun/c/best-flight-game-20261220-1200)
 [![reward](https://make.fun/badge/best-flight-game-20261220-1200/jonjet155/saltwind-post/reward.svg)](https://make.fun/c/best-flight-game-20261220-1200)
 
-*Borrow a wing, beat the squall home.*
+**Borrow a wing, beat the squall home.**
 
-A lagoon-mail floatplane game in real-time 3D (Three.js, vendored).
-You fly **LAYANG-3** through six squall rings over a bright lagoon,
-threading the last gate as the squall lands at **06:48**. Tower keeper
-**Nara** talks you home; rigger **Bimo Hart** keeps her flying with
-borrowed parts — every borrowed part grounds its donor and leaves a
-handling quirk you must fly around.
+A dawn floatplane courier game over the Halcyon Lagoon, rendered in real-time
+3D (a hand-written WebGL scene: lathe-built fuselage, airfoil wings, glasshouse,
+floats and struts, specular lagoon with reflection, palm cays, volumetric-feeling
+clouds and a squall wall with lightning) under a priced-decision HUD.
 
-- **Cover / flight** — volumetric floatplane, cast shadow and water
-  reflection, layered clouds, islands, rain shaft, priced decision card.
-- **Final approach** — sunset cockpit, empty yoke held 3° right against
-  the borrowed-strut lift, landing check, damage chips, and a decision
-  priced in minutes and fuel: LAND NOW (−0 min, 31 kg) or GO AROUND
-  (−6 min, 24 kg).
-- **Campaign** — sortie book with job / hazard / medal per flight, named
-  lagoon chart, fleet status, WHAT HAPPENED grade.
-- **Turnaround** — pick 1 of 3, priced in minutes: fix it, borrow it
-  (donor GROUNDED), or fly it broken (the fault rides tomorrow).
+You fly **LAYANG-3**. Her borrowed strut came off **LAYANG-2**, who now sits
+GROUNDED on the dock — every borrowed part grounds its donor and lends you its
+quirk (*lifts left · hold 3° right*). The squall makes landfall at **06:48**;
+every choice is priced in minutes and fuel: LAND NOW (−0 min · land 31 kg) or
+GO AROUND (−6 min · land 24 kg), and the decision card auto-fires in 7 seconds.
 
-Honest scale, generated in code: 24 sorties × 3 aircraft × 25 days =
-1,800 flights · 144 rings · 96 refits · 60 feats.
+- 24 sorties × 3 aircraft × 25 days = **1,800 flights** · **144 rings** ·
+  **96 refits** · **60 feats** — all generated in code, not typed.
+- Thread 6 rings a sortie at 96 KT IN BAND, 1,240 FT, bingo +19 kg.
+- Turnaround: FIX IT (−18 min), BORROW IT (−0, donor grounded), or
+  FLY IT BROKEN (−0, the fault rides tomorrow).
+- Nara on Pelican Tower talks you home; Bimo Hart prices every repair.
 
 ## Play
 
-Serve `game/` with any static HTTP server and open `index.html`.
-Click or press Space to fly; steer with arrows / WASD; keys 1–3 make
-the approach and turnaround decisions. Fully offline, no network.
+Open `game/index.html` in a browser (fully offline, no network, no library).
+← → bank · ↑ ↓ pitch · **L** land now · **G** go around · **Enter** next
+screen · **1–3** turnaround pick. Screenshots: `?shot=1` … `?shot=4`.
 
-## Hand in
+## Hand-in
 
-`MAKEFUN_OUTPUT_DIR=out node main.ts` copies `game/` and
-`screenshots/` to the output and writes `dossier.json`.
+`node main.ts` (Node standard library only) copies `game/` and `screenshots/`
+to `MAKEFUN_OUTPUT_DIR` (or `/output`) and writes `dossier.json` with the
+kit's vendored `vendor/makefun-game.ts`, unchanged.
 
-MIT licensed. Three.js is vendored under `game/vendor/` (MIT).
+MIT licensed — see `LICENSE`.
