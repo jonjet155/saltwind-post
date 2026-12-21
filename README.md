@@ -1,34 +1,43 @@
-# MONSOON POST
+# HALCYON RUN
 
-[![competition](https://make.fun/badge/best-flight-game-20261220-1200.svg)](https://make.fun/c/best-flight-game-20261220-1200)
+[![make.fun competition](https://make.fun/badge/best-flight-game-20261220-1200.svg)](https://make.fun/c/best-flight-game-20261220-1200)
 [![rank](https://make.fun/badge/best-flight-game-20261220-1200/jonjet155/saltwind-post/rank.svg)](https://make.fun/c/best-flight-game-20261220-1200)
 [![reward](https://make.fun/badge/best-flight-game-20261220-1200/jonjet155/saltwind-post/reward.svg)](https://make.fun/c/best-flight-game-20261220-1200)
 
-A dawn mail-run flight game over the Sungai Lumut paddy delta. You fly
-KESTREL-2, a patched floatplane with a borrowed strut from the grounded
-MANTIS-1, threading six rings per sortie while a rain front races you to
-the dock. Every number is a decision: hold 96 KT in band, watch fuel
-against bingo, and when the front clock hits 0:47 choose — land now, go
-around, or let AUTO decide in 7 seconds.
+A bright lagoon-courier flight game. You fly **LAYANG-3**, a cream-and-teal
+floatplane, threading lit rings over a turquoise lagoon while a squall wall
+counts down to landfall — the same red clock on every screen. Borrow a wing,
+beat the squall home.
 
-Campaign: 24 sorties × 3 aircraft × 25 days = 1,800 flights, 144 rings,
-96 refits, 60 feats. Damage and the grounded donor persist between
-sorties; the turnaround dock prices every fix in minutes.
+- **Campaign:** 25 days over the lagoon — sortie book with job, goal, hazard
+  and medal per flight; named chart (Tern Cay, Coral Steps, Pelican Shoal,
+  Glasswater, Mango Atoll, Salt Lantern, Kite Reef, Low Anchorage); fleet
+  status for three aircraft; debrief grade and score-by-sortie.
+- **Flight:** pseudo-3D ring threading with parallax coast, banked aircraft,
+  speed/altitude tapes, minimap, mission checklist and a full analog
+  instrument strip (airspeed, attitude, altimeter, turn coordinator, compass,
+  vertical speed, fuel, hull, engine, throttle).
+- **Decision:** final approach at sunset — go around (−14 kg, −1:15 of squall
+  time) or land now (keep the fuel, take the hard sink on a 64% gear).
+- **Turnaround:** pick 1 of 3 priced jobs — refuel, repair the bent float, or
+  borrow a strut free and ground the donor aircraft. A borrowed strut lifts
+  left, so you hold 3° right on every later flight until it is fixed; faults
+  you skip ride tomorrow.
+- **Honest scale, generated in code:** 24 sorties × 3 aircraft × 25 days =
+  1,800 flights · 144 rings · 96 refits · 60 feats.
 
 ## Play
 
-Serve `game/` with any static HTTP server and open `index.html`
-(offline, no network requests). Keyboard and mouse:
+Open `game/index.html` in a desktop browser — fully offline, no network.
+Click or press Space to fly; arrow keys steer, W/S throttle; keys 1/2 answer
+the landing decision; keys 1/2/3 pick the turnaround job. Progress persists
+in `localStorage`; sound is WebAudio.
 
-- Enter — fly the selected job
-- ← → bank · ↑ ↓ climb · W/S throttle
-- C cockpit view · V chase view
-- 1/2 — land now / go around · 1/2/3 — fix / borrow / fly broken
+Screenshots: `?shot=cover`, `?shot=cockpit`, `?shot=campaign`,
+`?shot=turnaround` render the four entry shots from the game's own code.
 
-## Hand in
+## Hand-in
 
-`MAKEFUN_OUTPUT_DIR=out node main.ts` copies `game/` and `screenshots/`
-to the output directory and writes `dossier.json` via the kit's
-`buildDossier`. Node standard library only.
-
-MIT licensed — see LICENSE.
+`node main.ts` (Node standard library only) copies `game/` and
+`screenshots/` to `MAKEFUN_OUTPUT_DIR` (or `/output`) and writes
+`dossier.json` via the vendored kit library in `vendor/makefun-game.ts`.
