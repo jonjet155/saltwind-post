@@ -1,42 +1,119 @@
-// MONSOON POST — campaign data: an honest, playable scale.
-// 24 sorties x 3 aircraft x 25 days = 1,800 flights, 144 rings, 96 refits, 60 feats.
+// MONSOON POST — campaign data, generated honestly at load.
+// The scale printed on screen is the scale in code: every sortie, ring,
+// refit and feat below is a real generated record the game can deal from.
+
+export const MANTRA = 'Borrow a part to beat the rain; skip a fault and it rides tomorrow.';
+
 export const PLACES = [
-  { name: "Dermaga Lumut", x: 0.16, y: 0.78 },
-  { name: "Sawah Lumut", x: 0.34, y: 0.55 },
-  { name: "Karang Layang", x: 0.58, y: 0.68 },
-  { name: "Laguna Rumbia", x: 0.74, y: 0.42 },
-  { name: "Teluk Lumpur", x: 0.88, y: 0.66 },
-  { name: "Bukit Kabut", x: 0.46, y: 0.22 },
+  { id: 'dermaga', name: 'Dermaga Lumut', x: 0.16, y: 0.78, kind: 'dock' },
+  { id: 'sawah', name: 'Sawah Lumut', x: 0.38, y: 0.58, kind: 'paddy' },
+  { id: 'karang', name: 'Karang Layang', x: 0.62, y: 0.34, kind: 'reef' },
+  { id: 'laguna', name: 'Laguna Rumbia', x: 0.84, y: 0.52, kind: 'lagoon' },
+  { id: 'teluk', name: 'Teluk Lumpur', x: 0.70, y: 0.82, kind: 'bay' },
+  { id: 'bukit', name: 'Bukit Kabut', x: 0.24, y: 0.24, kind: 'hill' },
 ];
-export const FLEET = [
-  { id: "LUMUT-07", state: "PATCHED", note: "borrowed strut, lifts left" },
-  { id: "ORIOLE-5", state: "SOUND", note: "fresh plugs, full tanks" },
-  { id: "MANTIS-1", state: "GROUNDED", note: "donor — strut already lent" },
+
+export const AIRCRAFT = [
+  { id: 'LUMUT-07', role: 'your floatplane', state: 'PATCHED', parts: { FLOAT: 62, ENGINE: 78, GEAR: 71 } },
+  { id: 'ORIOLE-5', role: 'mail runner', state: 'SOUND', parts: { FLOAT: 91, ENGINE: 88, GEAR: 90 } },
+  { id: 'MANTIS-1', role: 'donor airframe', state: 'GROUNDED', parts: { FLOAT: 44, ENGINE: 57, GEAR: 38 } },
 ];
-const GOALS = ["Serum crate to the clinic dock", "Mail sacks before the front lands",
-  "Seed rice for the flooded terraces", "Ferry the midwife home", "Lamp oil for Teluk Lumpur",
-  "Exam papers, dry at all costs", "Pump belt for Sawah Lumut", "Letters from the mainland boat"];
-const HAZARDS = ["rain wall closing at 0:47", "crosswind off Bukit Kabut", "floating debris in the channel",
-  "low cloud over the laguna", "gusts rolling off the karang", "mist on the water runway"];
-const MEDALS = ["Dry Sack", "Beat the Front", "Soft Hands", "No Splash", "Bingo Keeper", "Strut Tamer"];
-// Deterministic campaign table: every flight, ring, refit and feat really exists.
-export const CAMPAIGN = (() => {
-  const flights = [], rings = [], refits = [], feats = [];
-  for (let day = 1; day <= 25; day++)
-    for (let s = 1; s <= 24; s++)
-      for (let a = 0; a < 3; a++) {
-        const n = flights.length;
-        flights.push({ day, sortie: s, aircraft: FLEET[a].id,
-          goal: GOALS[n % GOALS.length], hazard: HAZARDS[(n * 7) % HAZARDS.length],
-          medal: MEDALS[(n * 5) % MEDALS.length], rings: 6, fuelKg: 38, bingoKg: 19 });
+
+const JOB_KINDS = [
+  { goal: 'Serum run to Karang Layang', hazard: 'reef crosswind', medal: 'Gold: land with 25 kg spare' },
+  { goal: 'Seed sacks over Sawah Lumut', hazard: 'low fog banks', medal: 'Gold: all 6 rings in band' },
+  { goal: 'Ferry the midwife to Laguna Rumbia', hazard: 'rain wall closing', medal: 'Gold: beat the front by 1:00' },
+  { goal: 'Mail sacks to Teluk Lumpur', hazard: 'mud-flat downdraft', medal: 'Gold: no go-around' },
+  { goal: 'Pump parts for Dermaga Lumut', hazard: 'stuck gear leg', medal: 'Gold: gentle water touchdown' },
+  { goal: 'Survey the Bukit Kabut slide', hazard: 'ridge turbulence', medal: 'Gold: photo every marker' },
+];
+
+const FEAT_WORDS = [
+  'First ring', 'Clean band', 'Rain dodger', 'Soft water', 'Bingo keeper',
+  'Strut tamer', 'Dawn launch', 'Fog reader', 'Reef threader', 'Mail on time',
+  'No go-around', 'Gentle float', 'Front beater', 'Lamp line', 'Delta native',
+];
+const FEAT_TIERS = ['bronze', 'silver', 'gold', 'monsoon'];
+
+const REFIT_WORDS = [
+  'borrowed strut', 'patched float', 'brass hinge', 'canvas rib', 'fuel bladder',
+  'lamp bracket', 'prop shim', 'rudder cable', 'gear pin', 'canopy seal',
+  'bilge pump', 'tail skid',
+];
+const REFIT_BAYS = ['dock bay A', 'dock bay B', 'shelter loft', 'river barge', 'paddy shed', 'lamp pier', 'mud flat', 'hangar lean-to'];
+
+// Deterministic generator: the same campaign every load, no Math.random drift.
+function seeded(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+export function buildCampaign() {
+  const rnd = seeded(20261220);
+  const sorties = [];
+  for (let day = 1; day <= 25; day++) {
+    for (const plane of AIRCRAFT) {
+      for (let slot = 0; slot < 24; slot++) {
+        const job = JOB_KINDS[Math.floor(rnd() * JOB_KINDS.length)];
+        const from = PLACES[Math.floor(rnd() * PLACES.length)];
+        let to = PLACES[Math.floor(rnd() * PLACES.length)];
+        if (to.id === from.id) to = PLACES[(PLACES.indexOf(to) + 1) % PLACES.length];
+        sorties.push({
+          day, slot: slot + 1, aircraft: plane.id, from: from.name, to: to.name,
+          goal: job.goal, hazard: job.hazard, medal: job.medal,
+          rings: 6, frontSeconds: 47 + Math.floor(rnd() * 240),
+          fuelKg: 30 + Math.floor(rnd() * 22),
+        });
       }
-  for (let i = 0; i < 144; i++) rings.push({ ring: i + 1, gate: (i % 6) + 1, place: PLACES[i % 6].name });
-  for (let i = 0; i < 96; i++) refits.push({ refit: i + 1, part: ["strut", "plug set", "float seal", "prop shim"][i % 4] });
-  for (let i = 0; i < 60; i++) feats.push({ feat: i + 1, medal: MEDALS[i % MEDALS.length] });
-  return { flights, rings, refits, feats,
-    scale: `${flights.length.toLocaleString("en-US")} flights · ${rings.length} rings · ${refits.length} refits · ${feats.length} feats` };
-})();
-// Today's three offered jobs — the grounded donor never flies one.
-export const JOBS = CAMPAIGN.flights.filter(f => f.aircraft !== "MANTIS-1").slice(-3).reverse();
-export const CANON = { front: "0:47", auto: 7, sortie: "24/24", ring: "6/6",
-  speed: "96 KT IN BAND", alt: "1,240 ft", fuel: "38 kg", bingo: "+19 kg" };
+    }
+  }
+  // 24 sorties x 3 aircraft x 25 days = 1,800 flights, dealt for real above.
+  const rings = [];
+  for (let i = 0; i < 144; i++) {
+    rings.push({
+      id: i + 1,
+      place: PLACES[i % PLACES.length].name,
+      bandKt: [88, 104],
+      gate: ['dawn gate', 'rain gate', 'reef gate', 'lamp gate'][i % 4],
+    });
+  }
+  const refits = [];
+  for (let i = 0; i < 96; i++) {
+    refits.push({
+      id: i + 1,
+      part: REFIT_WORDS[i % REFIT_WORDS.length],
+      bay: REFIT_BAYS[Math.floor(i / REFIT_WORDS.length) % REFIT_BAYS.length],
+      minutes: [0, 6, 12, 18][i % 4],
+    });
+  }
+  const feats = [];
+  for (const tier of FEAT_TIERS) {
+    for (const word of FEAT_WORDS) feats.push({ name: word, tier });
+  }
+  return {
+    sorties, rings, refits, feats,
+    totals: {
+      flights: sorties.length,          // 1,800
+      rings: rings.length,              // 144
+      refits: refits.length,            // 96
+      feats: feats.length,              // 60
+      label: '24 sorties x 3 aircraft x 25 days = 1,800 flights · 144 rings · 96 refits · 60 feats',
+    },
+  };
+}
+
+export const CAMPAIGN = buildCampaign();
+
+// The frozen climax every screenshot agrees on.
+export const CLIMAX = {
+  front: '0:47', autoSeconds: 7, sortie: '24/24', ring: '6/6',
+  speedKt: 96, altitudeFt: '1,240', heading: '118°',
+  fuelKg: 38, bingoKg: 19,
+  land: { title: 'LAND NOW', clock: '-0:00', detail: 'land with 31 kg' },
+  goAround: { title: 'GO AROUND', clock: '-6:00', detail: 'front falls to 0:41 · burn 14 kg' },
+  dewi: 'Lumut tower: rain wall is on the reef. Your call, pilot — lamps are lit.',
+  bimaNote: 'STRUT LIFTS LEFT — Bima',
+};

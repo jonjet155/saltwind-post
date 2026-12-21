@@ -2,14 +2,27 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>MONSOON POST — mail runs over the Lumut delta</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MONSOON POST — borrow a part to beat the rain</title>
 <style>
-  html,body{margin:0;height:100%;background:#10160f;display:grid;place-items:center}
-  canvas{width:min(100vw,177.78vh);height:auto;display:block}
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d130f; }
+  body { display: grid; place-items: center; }
+  #game {
+    width: min(100vw, calc(100vh * 16 / 9));
+    height: min(100vh, calc(100vw * 9 / 16));
+    display: block;
+    touch-action: none;
+    cursor: pointer;
+  }
+  #status {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
 </style>
 </head>
 <body>
-<canvas id="game" width="1280" height="720"></canvas>
-<script type="module" src="src/main.js"></script>
+<canvas id="game" aria-label="Monsoon Post: fly a floatplane through rain gates over a paddy delta, decide land or go around before the front arrives, then fix, borrow or fly broken at the bamboo dock"></canvas>
+<p id="status" role="status" aria-live="polite">Monsoon Post. Press Enter to fly sortie 24. Arrow keys steer, Shift and Control work the throttle, C toggles the cockpit, 1 and 2 choose land or go around.</p>
+<script type="module" src="./src/main.js"></script>
 </body>
 </html>
