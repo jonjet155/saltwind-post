@@ -1,25 +1,218 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HALCYON RUN — borrow a wing, beat the squall home</title>
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>HALCYON RUN — lagoon flights before the squall</title>
 <style>
-  html,body{margin:0;height:100%;background:#08222f;overflow:hidden;
-    font-family:"Segoe UI","Noto Sans",Arial,sans-serif}
-  #stage{position:relative;width:100vw;height:100vh}
-  canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-  #help{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);
-    color:#fdf6e3;background:rgba(8,34,48,.72);padding:6px 16px;border-radius:16px;
-    font-size:14px;font-weight:600;pointer-events:none;white-space:nowrap}
-</style>
-</head>
-<body>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:#06283d;font-family:"DejaVu Sans","Noto Sans",Arial,sans-serif;overflow:hidden}
+#stage{position:relative;width:1280px;height:720px;margin:0 auto;overflow:hidden;background:#7ec8e8}
+.screen{position:absolute;inset:0;display:none}
+.screen.on{display:block}
+canvas.bg{position:absolute;inset:0;width:1280px;height:720px}
+.panel{position:absolute;background:rgba(6,32,48,.92);border:2px solid rgba(140,220,240,.55);border-radius:12px;color:#eaf6fb;padding:10px 14px}
+.gold{color:#ffc21c}.red{color:#ff3b30}.green{color:#37e08b}.orange{color:#ff9a3c}
+.title{position:absolute;left:0;right:0;text-align:center;font-weight:900;color:#ffc21c;
+ text-shadow:2px 2px 0 #7a4a00,-1px -1px 0 #7a4a00,1px -1px 0 #7a4a00,-1px 1px 0 #7a4a00,0 4px 10px rgba(0,0,0,.35);letter-spacing:.5px}
+.pill{position:absolute;background:rgba(6,32,48,.92);color:#fff;border-radius:20px;text-align:center;font-weight:700}
+.clock{position:absolute;top:12px;left:428px;width:424px;background:rgba(20,16,28,.94);border:2px solid #b04a3a;border-radius:12px;padding:6px 16px;color:#fff}
+.clock .lab{color:#ff8a70;font-weight:800;font-size:15px;letter-spacing:1px}
+.clock .sub{font-size:13px;font-weight:700}
+.clock .big{position:absolute;right:14px;top:6px;font-size:42px;font-weight:900;color:#ff3b30;line-height:1}
+.tape{position:absolute;top:250px;width:82px;background:rgba(6,32,48,.92);border:2px solid rgba(140,220,240,.5);border-radius:12px;color:#fff;text-align:center;padding:6px 0;font-weight:800}
+.tape .u{font-size:13px}.tape .v{font-size:21px;line-height:1.25}
+.tape .sel{border:2px solid #ffc21c;border-radius:6px;margin:2px 6px;color:#ffc21c}
+.tape .now{font-size:24px}
+.check{font-size:16px;line-height:1.45;font-weight:700}
+.check .done{color:#37e08b}
+.chip{position:absolute;background:rgba(6,32,48,.94);border-left:5px solid #ffc21c;border-radius:6px;color:#fff;padding:5px 12px}
+.chip b{color:#ffc21c;font-size:16px}.chip span{display:block;font-size:13px}
+.radio{position:absolute;background:rgba(6,32,48,.94);border:2px solid rgba(255,194,28,.65);border-radius:12px;color:#fff;padding:7px 14px 7px 58px}
+.radio .who{color:#ffc21c;font-weight:800;font-size:14px;letter-spacing:.5px}
+.radio .say{font-size:15px;font-weight:700;white-space:nowrap}
+.avatar{position:absolute;left:10px;top:8px;width:38px;height:38px;border-radius:50%;background:#f2b183;border:3px solid #ffc21c;overflow:hidden}
+.avatar:before{content:"";position:absolute;left:5px;top:-4px;width:28px;height:16px;border-radius:50%;background:#3a2415}
+.avatar:after{content:"";position:absolute;left:11px;top:20px;width:12px;height:6px;border-bottom:3px solid #7a3b1e;border-radius:50%}
+.strip{position:absolute;left:0;right:0;bottom:0;height:118px;background:linear-gradient(#4a2c10,#2a1808);border-top:3px solid #c98a3a;color:#ffe9c4}
+.strip .tabs{position:absolute;top:-24px;left:150px;right:110px;display:flex;gap:10px}
+.strip .tab{flex:1;text-align:center;background:rgba(42,24,8,.92);border:2px solid #8a5a24;border-radius:8px;color:#d8b98a;font-weight:800;font-size:13px;padding:2px 0}
+.strip .tab.lit{color:#ffc21c;border-color:#ffc21c}
+.strip .brand{position:absolute;left:16px;top:10px}
+.strip .brand .a{color:#ffc21c;font-weight:900;font-size:16px;letter-spacing:1px}
+.strip .brand .b{font-size:12px;font-weight:700}
+.strip .brand .c{font-size:30px;font-weight:900;color:#fff;line-height:1.1}
+.strip canvas{position:absolute;left:190px;top:4px}
+.throttle{position:absolute;right:14px;top:12px;width:196px;border:2px solid #8a5a24;border-radius:10px;padding:5px 12px;text-align:center}
+.throttle .t{color:#ffc21c;font-weight:900;font-size:15px}
+.throttle .bar{position:relative;height:10px;border-radius:5px;background:linear-gradient(90deg,#37e08b 55%,#ffc21c 75%,#ff3b30);margin-top:16px}
+.throttle .knob{position:absolute;top:-6px;width:20px;height:20px;border-radius:50%;background:#ff3b30;border:2px solid #fff}
+.footer{position:absolute;left:0;right:0;bottom:1px;text-align:center;color:#ffc21c;font-weight:800;font-size:13px;text-shadow:1px 1px 0 #000}
+.decision{position:absolute;background:rgba(26,16,10,.95);border:2px solid #b04a3a;border-radius:12px;color:#fff;padding:8px 14px}
+.decision .h{color:#ffc21c;font-weight:900;font-size:15px;letter-spacing:.5px}
+.decision .row{font-size:21px;font-weight:900;line-height:1.3}
+.decision .row small{float:right;font-size:16px;color:#ffe9c4}
+.minimap{position:absolute;top:12px;right:14px;width:176px;height:128px;border:2px solid rgba(140,220,240,.7);border-radius:12px;overflow:hidden}
+.minimap canvas{width:176px;height:128px}
+.maplab{position:absolute;top:144px;right:14px;color:#fff;font-weight:800;font-size:13px;text-shadow:1px 1px 2px #000}
+.headstrip{position:absolute;top:92px;left:428px;width:424px;background:rgba(6,32,48,.9);border-radius:8px;color:#fff;text-align:center;font-weight:800;font-size:15px;padding:3px 0;word-spacing:10px}
+.hdg{position:absolute;top:120px;left:0;right:0;text-align:center;color:#fff;font-weight:900;font-size:16px;text-shadow:1px 1px 2px #000}
+h1.big{font-size:54px}
+button{font:inherit;cursor:pointer}
+</style></head><body>
 <div id="stage">
-  <canvas id="gl" width="1280" height="720"></canvas>
-  <canvas id="hud" width="1280" height="720"></canvas>
-  <div id="help">← → bank · ↑ ↓ pitch · L land now · G go around · Enter next screen · 1–3 turnaround pick</div>
+
+<!-- 1 COVER -->
+<section class="screen" id="s-cover">
+ <canvas class="bg" id="gl" width="1280" height="720"></canvas>
+ <div class="panel" style="left:12px;top:12px;width:368px">
+  <div class="gold" style="font-weight:900;font-size:17px">LAYANG-3 · SORTIE 1 · STAGE 1/2</div>
+  <div style="font-size:29px;font-weight:900">Thread the 6 rings</div>
+  <div style="font-size:15px">Progress <b id="ringProg">2 / 6</b> · 4 to go&nbsp;&nbsp;◎ 2450 cr</div>
+  <div class="check"><span class="done">☑ Leave Tern Cay</span><br>☐ Thread ring 3 of 6<br><span class="done">☑ Fuel above bingo</span><br>☐ Home before the squall</div>
+ </div>
+ <div class="clock"><div class="lab">SQUALL LANDFALL IN</div><div class="sub">PHASE 3/3 · THE WALL · 1.4 NM</div><div class="big" data-clock>06:48</div></div>
+ <div class="headstrip">7 8 <span class="gold">E</span> 10 11 12 13 14 15 16 17 <span class="gold">S</span></div>
+ <div class="hdg">117°</div>
+ <div class="minimap"><canvas id="mini1" width="352" height="256"></canvas></div>
+ <div class="maplab">TERN CAY · HOME 0.7 NM</div>
+ <div class="title" style="top:176px;font-size:56px">HALCYON RUN · FIRST RINGS</div>
+ <div class="pill" style="top:244px;left:408px;width:464px;padding:6px 0;font-size:19px">Borrow a wing, beat the squall home.</div>
+ <div class="tape" style="left:12px"><div class="u">KT</div><div class="v">106</div><div class="v sel">96</div><div class="v">86</div><div class="now">96</div></div>
+ <div class="tape" style="right:12px"><div class="u">FT AGL</div><div class="v">1,340</div><div class="v sel">1,240</div><div class="v">1,140</div><div class="now">1,240</div></div>
+ <div class="pill" style="top:292px;left:800px;width:362px;padding:7px 0;font-size:17px">RING 3/6 · 438 m · 0.24 NM · ≤130 KT</div>
+ <div class="decision" style="right:12px;top:404px;width:300px">
+  <div class="h">DECISION · AUTO 7s</div>
+  <div class="row green">LAND NOW <small>−0 min · 31 kg</small></div>
+  <div class="row orange">GO AROUND <small>−6 min · 24 kg</small></div>
+ </div>
+ <div class="chip" style="left:372px;top:466px;width:176px"><b>FLOAT 62%</b><span>pulls left</span></div>
+ <div class="chip" style="left:560px;top:466px;width:176px"><b>ENGINE 76%</b><span>thrust −11%</span></div>
+ <div class="chip" style="left:748px;top:466px;width:204px"><b>BORROWED STRUT</b><span>lifts left · hold 3° right</span></div>
+ <div class="pill" style="left:12px;top:458px;padding:3px 14px;background:#0a6b3a;font-size:14px">IN BAND</div>
+ <div class="panel" style="left:12px;top:488px;width:344px;padding:5px 12px">
+  <div class="green" style="font-weight:900;font-size:17px">CLEAN TURN · 30° BANK</div>
+  <div style="font-size:14px;font-weight:700">+8,400 ON SPEED · ON RAILS ×1.5</div></div>
+ <div class="radio" style="left:12px;top:532px;width:580px"><div class="avatar"></div>
+  <div class="who">NARA · PELICAN TOWER</div><div class="say">“Layang-3, the squall is on the reef. Come home now.”</div></div>
+ <div class="panel" style="right:8px;top:508px;width:314px;padding:5px 14px">
+  <span style="font-size:13px;font-weight:800">SCORE</span>
+  <span style="float:right;font-size:30px;font-weight:900">111,100</span>
+  <div class="gold" style="font-size:13px;font-weight:800;clear:both;white-space:nowrap">★ Feats 10/60 · Refits 8/96 · BINGO +19</div></div>
+ <div class="strip" data-strip="cover"></div>
+</section>
+
+<!-- 2 COCKPIT -->
+<section class="screen" id="s-cockpit">
+ <canvas class="bg" id="cockpitBg" width="1280" height="720"></canvas>
+ <div class="panel" style="left:12px;top:12px;width:368px">
+  <div class="gold" style="font-weight:900;font-size:17px">LAYANG-3 · SORTIE 1 · STAGE 2/2</div>
+  <div style="font-size:29px;font-weight:900">Return home &amp; land</div>
+  <div style="font-size:15px">Grade: speed · sink · centre&nbsp;&nbsp;◎ 2450 cr</div>
+  <div class="check"><span class="done">☑ Fly the 6 lit rings</span><br><span class="done">☑ Fuel above bingo</span><br><span class="done">☑ Gear down by 500 ft</span><br>☐ Home before the squall</div>
+ </div>
+ <div class="clock"><div class="lab">SQUALL LANDFALL IN</div><div class="sub">PHASE 3/3 · THE WALL · 1.4 NM</div><div class="big" data-clock>06:48</div></div>
+ <div class="headstrip">30 31 32 33 34 35 <span class="gold">N</span> 1 2 3 4 5 6</div>
+ <div class="hdg">001°<br><span style="color:#5eead4;font-size:15px">STEADY ×1.0</span></div>
+ <div class="minimap"><canvas id="mini2" width="352" height="256"></canvas></div>
+ <div class="maplab">TERN CAY · HOME 0.7 NM</div>
+ <div class="title" style="top:190px;font-size:54px">FINAL APPROACH</div>
+ <div style="position:absolute;top:254px;left:0;right:0;text-align:center;color:#fff;font-weight:900;font-size:19px;text-shadow:1px 1px 3px #000">HOME STRIP · 0.52 NM · ON GLIDESLOPE · XWIND 10 KT</div>
+ <div class="pill" style="top:286px;left:470px;width:340px;padding:6px 0;font-size:18px;background:rgba(90,30,20,.92)">DOWNDRAUGHT −472 FPM</div>
+ <div class="pill" style="top:392px;left:512px;width:256px;padding:5px 0;font-size:16px">TERN CAY STRIP · 18 LAMPS LIT</div>
+ <div class="panel" style="left:16px;top:292px;width:252px;border-color:#37e08b">
+  <div class="gold" style="font-weight:900;font-size:18px">LANDING CHECK</div>
+  <div class="check" style="line-height:1.7"><span class="green">✓</span> GEAR DOWN<br><span class="green">✓</span> FLAPS ½<br><span class="green">✓</span> 68 KT ON SPEED<br><span class="green">✓</span> SINK −472 FPM<br><span class="green">✓</span> WINGS LEVEL</div></div>
+ <div style="position:absolute;left:306px;top:442px;width:170px;background:#ffd23c;color:#241a05;font-weight:800;font-size:17px;padding:10px 12px;transform:rotate(-4deg);box-shadow:0 4px 10px rgba(0,0,0,.4)">Bimo: float<br>pulls LEFT!</div>
+ <div class="decision" style="right:12px;top:250px;width:288px">
+  <div class="h">DECISION</div>
+  <div style="font-size:30px;font-weight:900" class="gold">GO AROUND?</div>
+  <div style="font-size:14px;font-weight:700;margin:2px 0 8px">◉ Nara: “hot and sinking. Your call.”</div>
+  <div style="background:#0a6b3a;border-radius:10px;padding:7px 12px;margin-bottom:8px"><b style="font-size:26px">1&nbsp; GO AROUND</b><br><span style="font-size:14px;font-weight:700">−6 min · −14 kg · squall → 00:48</span></div>
+  <div style="background:#7a2418;border-radius:10px;padding:7px 12px"><b style="font-size:26px">2&nbsp; LAND NOW</b><br><span style="font-size:14px;font-weight:700">keep 14 kg · sink −472 · hard</span></div>
+ </div>
+ <div class="chip" style="left:500px;top:492px;width:150px"><b>FLOAT 62%</b><span>pulls left</span></div>
+ <div class="chip" style="left:662px;top:492px;width:150px"><b>ENGINE 76%</b><span>thrust −11%</span></div>
+ <div class="chip" style="left:824px;top:492px;width:118px"><b>HULL 88%</b><span>sound</span></div>
+ <div class="chip" style="left:954px;top:492px;width:150px"><b>BINGO +19</b><span>kg over reserve</span></div>
+ <div class="radio" style="left:12px;top:532px;width:580px"><div class="avatar"></div>
+  <div class="who">NARA · PELICAN TOWER</div><div class="say">“Layang-3, hot and sinking. Your call.”</div></div>
+ <div class="strip" data-strip="cockpit"></div>
+</section>
+
+<!-- 3 CAMPAIGN -->
+<section class="screen" id="s-campaign">
+ <canvas class="bg" id="campBg" width="1280" height="720"></canvas>
+ <div class="title" style="top:14px;left:24px;right:auto;font-size:36px;text-align:left">CAMPAIGN · 25 DAYS OVER THE LAGOON</div>
+ <div style="position:absolute;top:66px;left:26px;color:#dff2fb;font-weight:700;font-size:17px">Every job priced in minutes, kilos and weather. Borrow a wing, beat the squall home.</div>
+ <div class="clock" style="left:auto;right:14px;width:400px"><div class="lab">SQUALL LANDFALL IN</div><div class="sub">PHASE 3/3 · THE WALL · 1.4 NM</div><div class="big" data-clock>06:48</div></div>
+ <div style="position:absolute;top:84px;right:20px" class="gold"><b>◎ 2450 credits</b></div>
+ <div class="panel" style="left:14px;top:104px;width:392px;height:522px">
+  <div class="gold" style="font-weight:900;font-size:20px">SORTIE BOOK — DAY 9 / 25</div>
+  <div style="font-size:13px;color:#bcd">job · goal · hazard · medal</div>
+  <div id="sortieBook"></div>
+ </div>
+ <div class="panel" style="left:420px;top:104px;width:430px;height:522px;padding:0;overflow:hidden">
+  <canvas id="lagoon" width="860" height="1044" style="width:430px;height:522px"></canvas>
+  <div class="gold" style="position:absolute;left:14px;top:10px;font-weight:900;font-size:20px">LAGOON CHART</div>
+  <div style="position:absolute;left:14px;top:44px;color:#fff;font-weight:900;font-size:19px;line-height:1.15">SQUALL<br>WALL</div>
+  <div style="position:absolute;left:14px;bottom:8px;color:#dff2fb;font-weight:700;font-size:14px">Route: direct, reefs permitting · wind 10 kt</div>
+ </div>
+ <div class="panel" style="right:14px;top:104px;width:402px;height:238px">
+  <div class="gold" style="font-weight:900;font-size:20px">FLEET STATUS</div>
+  <div style="margin-top:8px;font-size:19px;font-weight:900">LAYANG-3 <span style="float:right;border:2px solid #ffc21c;color:#ffc21c;border-radius:8px;padding:2px 26px;font-size:16px">PATCHED</span></div>
+  <div style="font-size:14px">float 62% · borrowed strut</div>
+  <div style="margin-top:12px;font-size:19px;font-weight:900">LAYANG-5 <span style="float:right;border:2px solid #37e08b;color:#37e08b;border-radius:8px;padding:2px 26px;font-size:16px">SOUND</span></div>
+  <div style="font-size:14px">ready at dawn</div>
+  <div style="margin-top:12px;font-size:19px;font-weight:900">LAYANG-2 <span style="float:right;border:2px solid #ff5a4a;color:#ff5a4a;border-radius:8px;padding:2px 20px;font-size:16px">GROUNDED</span></div>
+  <div style="font-size:14px">donor — strut lent to Layang-3</div>
+ </div>
+ <div class="panel" style="right:14px;top:356px;width:402px;height:270px">
+  <div class="gold" style="font-weight:900;font-size:20px">WHAT HAPPENED</div>
+  <div style="margin-top:6px"><span style="font-weight:800">GRADE</span>
+   <span class="gold" style="font-size:64px;font-weight:900;line-height:1"> A</span>
+   <span style="font-weight:800;font-size:17px"> score 1,262 · rings 6/6</span><br>
+   <span class="green" style="font-weight:900;font-size:17px;margin-left:118px">beat the squall by 0:47</span></div>
+  <div style="font-size:12px;font-weight:800;color:#bcd;margin-top:8px">SCORE BY SORTIE</div>
+  <canvas id="bars" width="740" height="190" style="width:370px;height:95px"></canvas>
+ </div>
+ <div class="radio" style="left:14px;top:640px;width:640px"><div class="avatar"></div>
+  <div class="who">NARA · PELICAN TOWER</div><div class="say">“Day 9 done. The squall took the reef, not you.”</div></div>
+ <div class="panel" style="right:14px;top:640px;width:590px;text-align:center;padding:14px 0">
+  <span class="gold" style="font-weight:900;font-size:19px">24×3×25 = 1,800 flights · 144 rings · 96 refits · 60 feats</span></div>
+</section>
+
+<!-- 4 TURNAROUND -->
+<section class="screen" id="s-turn">
+ <canvas class="bg" id="turnBg" width="1280" height="720"></canvas>
+ <div class="title" style="top:12px;left:70px;right:auto;font-size:44px;text-align:left">TURNAROUND — LAYANG-3</div>
+ <div style="position:absolute;left:76px;top:70px;color:#fff;font-weight:700;font-size:17px;text-shadow:1px 1px 3px #000">Bimo Hart, chief rigger: “Float is bent, love. One job — the squall pays for the rest.”</div>
+ <div style="position:absolute;left:76px;top:96px;color:#ffe9c4;font-weight:700;font-size:15px">One job only. Every minute on the ramp is weather.</div>
+ <div class="avatar" style="left:18px;top:66px;width:44px;height:44px"></div>
+ <div class="clock" style="left:auto;right:14px;width:400px"><div class="lab">SQUALL LANDFALL IN</div><div class="sub">PHASE 3/3 · THE WALL · 1.4 NM</div><div class="big" data-clock>06:48</div></div>
+ <div style="position:absolute;top:84px;right:20px" class="gold"><b>◎ 2450 credits</b></div>
+ <div class="panel" style="left:14px;top:140px;width:282px;height:470px">
+  <div class="gold" style="font-weight:900;font-size:19px">SORTIE BOARD</div>
+  <div style="font-size:13px;color:#bcd">24 sorties · save slot 1</div>
+  <div id="sortieBoard"></div>
+ </div>
+ <div class="panel" style="left:310px;top:140px;width:464px;height:470px;background:rgba(74,36,28,.94);border-color:#c98a3a">
+  <div class="orange" style="font-weight:900;font-size:19px">AIRFRAME — LAYANG-3 <span style="float:right;color:#fff;font-size:34px">73%</span></div>
+  <div style="font-size:13px">on the dock · condition % and what it does to the flying</div>
+  <canvas id="dock" width="880" height="430" style="width:440px;height:215px;margin-top:4px"></canvas>
+  <div style="font-size:15px;font-weight:700;margin-top:2px">Fuel 58 / 140 kg · reserve 20 kg · reward ×1.0</div>
+  <div class="orange" style="font-size:15px;font-weight:800">Donor LAYANG-2 GROUNDED · borrow = donor waits</div>
+  <div style="font-size:14px;font-weight:700">Refits 8/96 · Feats 10/60 · borrowed strut lifts left, hold 3° right</div>
+  <div class="green" style="font-size:14px;font-weight:800">96 KT IN BAND · 1,240 FT · BINGO +19 last sortie</div>
+ </div>
+ <div style="position:absolute;left:792px;top:140px;color:#ffc21c;font-weight:900;font-size:28px">PICK 1 OF 3</div>
+ <div style="position:absolute;right:16px;top:150px;color:#ffe9c4;font-weight:700;font-size:14px">the other two do not happen</div>
+ <div id="pickCards"></div>
+ <div class="radio" style="left:14px;top:624px;width:760px"><div class="avatar"></div>
+  <div class="who">NARA · PELICAN TOWER</div><div class="say">“Layang-3 down safe. Squall landfall in 06:48. Pick fast.”</div></div>
+ <div style="position:absolute;left:14px;bottom:8px;color:#fff;font-weight:700;font-size:14px">Keys 1 / 2 / 3 pick the one job · Q skip to chart</div>
+ <div style="position:absolute;right:16px;bottom:8px" class="gold"><b>HALCYON RUN · Tern Cay</b></div>
+</section>
 </div>
-<script type="module" src="src/main.js"></script>
-</body>
-</html>
+<script src="src/data.js"></script>
+<script src="src/webgl.js"></script>
+<script src="src/scenes.js"></script>
+<script src="src/main.js"></script>
+</body></html>

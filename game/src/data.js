@@ -1,45 +1,71 @@
-// HALCYON RUN — campaign data. The advertised scale is generated, not typed:
-// 24 sorties x 3 aircraft x 25 days = 1,800 flights, 144 rings, 96 refits, 60 feats.
-export const DAYS = 25, SORTIES_PER_DAY = 24, AIRCRAFT = [
-  { id: 'LAYANG-3', role: 'you fly her', state: 'PATCHED', hull: 88 },
-  { id: 'LAYANG-1', role: 'mail spare', state: 'SOUND', hull: 96 },
-  { id: 'LAYANG-2', role: 'donor', state: 'GROUNDED', hull: 41 },
+// HALCYON RUN — honest multiplied scale, generated in code.
+// 24 sorties x 3 aircraft x 25 days = 1,800 flights. 144 rings, 96 refits, 60 feats.
+'use strict';
+const AIRCRAFT = [
+  { id: 'LAYANG-3', status: 'PATCHED', note: 'float 62% · borrowed strut' },
+  { id: 'LAYANG-5', status: 'SOUND', note: 'ready at dawn' },
+  { id: 'LAYANG-2', status: 'GROUNDED', note: 'donor — strut lent to Layang-3' },
 ];
-const CAYS = ['Tern Cay','Pelican Reef','Karang Layang','Laguna Rumbia','Teluk Lumpur','Bukit Kabut',
-  'Sawah Lumut','Dermaga Lumut','Pandan Shoal','Rumbia Kecil','Garam Pan','Seroja Cay',
-  'Bakau Point','Camar Reef','Layar Cay','Ombak Shoal','Pinang Cay','Rawa Kecil',
-  'Sagu Point','Tanjung Api','Ubur Reef','Waru Cay','Yodium Pan','Zamrud Cay'];
-const JOBS = ['serum run','mail sack','midwife lift','radio battery','school books','diesel drum',
-  'wedding cake','insulin cold-box','chart survey','rescue flare kit','seed rice','lens glass'];
-const HAZARDS = ['squall wall','crosswind 18 kt','reef glare','low cloud 600 ft','gust front',
-  'rain shaft','thermal chop','dark water','bird flock','tide race'];
-const MEDALS = ['Clean Thread','Beat the Wall','Bingo Keeper','Soft Water','No-Scratch Day',
-  'Ring Surgeon','Fuel Saint','Dawn Patrol','Borrowed Wing','Home Dry'];
-const PARTS = ['float strut','aileron cable','prop governor','magneto','fuel pump','rudder hinge',
-  'pitot heater','oil cooler','trim tab','brake valve','starter motor','exhaust stack'];
-const QUIRKS = ['lifts left · hold 3° right','drags in rain · +4 kt','whines above 2,300 rpm',
-  'sticks at dawn · tap twice','pulls left on climb','heavy rudder · trim early'];
-
-function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
-
-export const SORTIES = [];
-for (let d = 1; d <= DAYS; d++) for (let s = 1; s <= SORTIES_PER_DAY; s++) {
-  const r = rng(d * 1000 + s * 37);
-  SORTIES.push({ day: d, n: s, from: CAYS[(d + s) % 24], to: CAYS[(d * 3 + s * 5) % 24],
-    job: JOBS[(d * 5 + s * 7) % 12], hazard: HAZARDS[(d + s * 3) % 10],
-    rings: 6, pay: 900 + Math.floor(r() * 2400), fuelKg: 24 + Math.floor(r() * 22) });
-}
-export const FLIGHTS = SORTIES.length * AIRCRAFT.length;           // 1,800
-export const RINGS = SORTIES_PER_DAY * 6;  // 144 ring gates across a day's 24 sorties
-export const REFITS = Array.from({ length: 96 }, (_, i) => ({
-  part: PARTS[i % 12], tier: 1 + (i % 4), price: 180 + (i % 12) * 65 + (i % 4) * 140,
-  minutes: 6 + (i % 9) * 3, quirk: QUIRKS[i % 6] }));
-export const FEATS = Array.from({ length: 60 }, (_, i) => ({
-  name: `${MEDALS[i % 10]} ${['I','II','III','IV','V','VI'][Math.floor(i / 10)]}`,
-  need: `${2 + (i % 9)}× ${['rings clean','landings dry','sorties early','bingo kept','walls beaten'][i % 5]}`,
-  pts: 250 * (1 + (i % 6)) }));
-export const PEOPLE = {
-  nara: { name: 'NARA · PELICAN TOWER', line: '“Layang-3, the squall is on the reef. Come home now.”' },
-  bimo: { name: 'BIMO HART · LINE MECHANIC', line: '“Borrow her strut, fly her fault — or pay me 18 minutes.”' },
+const DAYS = 25;
+const SORTIE_DEFS = [
+  ['First Rings', 'Tern Cay', 'thread 6 rings', 'crosswind gusts', 'S'],
+  ['Vaccine Run', 'Coral Steps', 'cold box under 4°C', 'heat shimmer', 'A'],
+  ['Lantern Post', 'Pelican Shoal', 'mail before dark', 'squall wall', 'A'],
+  ['Reef Survey', 'Glasswater', 'photo 9 transects', 'low cloud', 'B'],
+  ['Midwife Ferry', 'Mango Atoll', 'two souls aboard', 'chop on landing', 'A'],
+  ['Pump Parts', 'Salt Lantern', '180 kg, one crate', 'headwind 18 kt', 'B'],
+  ['Night Mail', 'Kite Reef', 'lit rings only', 'no moon', 'A'],
+  ['Storm Intercept', 'Low Anchorage', 'drop 3 sondes', 'shear band', 'S'],
+  ['School Books', 'Mango Atoll', '40 kg of readers', 'reef glare', 'B'],
+  ['Generator Swap', 'Salt Lantern', 'one crate, fragile', 'gust front', 'A'],
+  ['Clinic Ice', 'Coral Steps', 'melt clock 2 h', 'hot ramp', 'A'],
+  ['Wedding Cake', 'Glasswater', 'three tiers, level', 'thermal bumps', 'B'],
+  ['Radio Valves', 'Kite Reef', 'glass, no drops', 'static storm', 'A'],
+  ['Goat Ferry', 'Low Anchorage', 'one goat, loud', 'crosswind', 'B'],
+  ['Water Samples', 'Pelican Shoal', '12 bottles, cold', 'rain shaft', 'A'],
+  ['Payroll Run', 'Tern Cay', 'sealed tin, fast', 'squall chase', 'S'],
+  ['Anchor Chain', 'Salt Lantern', '90 kg of iron', 'short lagoon', 'B'],
+  ['Birthday Post', 'Mango Atoll', 'one letter, today', 'headwind', 'A'],
+  ['Turtle Count', 'Glasswater', 'slow, low, steady', 'sun glare', 'B'],
+  ['Fuel Bladder', 'Kite Reef', '60 kg, sloshing', 'chop', 'A'],
+  ['Midwife Return', 'Coral Steps', 'two souls, tired', 'dusk landing', 'A'],
+  ['Storm Debris', 'Low Anchorage', 'mark the wrecks', 'debris field', 'B'],
+  ['Last Lantern', 'Pelican Shoal', 'light before dark', 'squall wall', 'S'],
+  ['Home Run', 'Tern Cay', 'everyone home', 'the wall itself', 'S'],
+];
+// The full campaign: every sortie flown by every aircraft on every day.
+const FLIGHTS = [];
+for (let day = 1; day <= DAYS; day++)
+  for (const ac of AIRCRAFT)
+    SORTIE_DEFS.forEach((s, i) => FLIGHTS.push({
+      day, aircraft: ac.id, sortie: i + 1, name: s[0], place: s[1],
+      goal: s[2], hazard: s[3], medal: s[4], rings: 6,
+    }));
+const RINGS = SORTIE_DEFS.length * 6;              // 144 ring gates on the chart
+const REFIT_KINDS = ['float trueing', 'strut swap', 'mag check', 'prop dress',
+  'rigging tune', 'bilge pump', 'lamp rewire', 'tank flush'];
+const REFITS = [];
+for (let i = 0; i < 96; i++) REFITS.push({
+  n: i + 1, kind: REFIT_KINDS[i % REFIT_KINDS.length],
+  minutes: 20 + (i * 7) % 160, credits: 40 + (i * 37) % 420,
+});
+const FEAT_KINDS = ['clean turn', 'on rails', 'bingo keeper', 'ring streak',
+  'soft touchdown', 'squall dodger', 'borrowed wing', 'dawn patrol',
+  'glasswater glide', 'last light landing'];
+const FEATS = [];
+for (let i = 0; i < 60; i++) FEATS.push({
+  n: i + 1, kind: FEAT_KINDS[i % FEAT_KINDS.length],
+  points: 500 + (i * 131) % 9000, earned: i < 10,
+});
+const SCALE = {
+  sorties: SORTIE_DEFS.length, aircraft: AIRCRAFT.length, days: DAYS,
+  flights: FLIGHTS.length, rings: RINGS, refits: REFITS.length, feats: FEATS.length,
 };
-export const CLOCK = '06:48'; // squall landfall, same on every screen
+const PICKS = [
+  { key: '1', title: 'REFUEL +60 kg', cost: '−2:30', line: '58 → 118 kg in the tanks',
+    squall: 'squall → 04:18', quote: 'Bimo: “Sixty kilos in. Mind the gusts.”' },
+  { key: '2', title: 'REPAIR FLOAT', cost: '−3:00', line: '62% → 97% · pull cured',
+    squall: 'squall → 03:48', quote: 'Bimo: “Float trued. She flies straight again.”' },
+  { key: '3', title: 'BORROW STRUT', cost: '−0:00', line: 'free · donor GROUNDED',
+    squall: 'squall → 06:48', quote: 'Bimo: “Her strut, your lift. She waits.”' },
+];

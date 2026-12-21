@@ -1,1 +1,1 @@
-[{"name":"1-cover.jpg","query":"?shot=1"},{"name":"2-cockpit.jpg","query":"?shot=2"},{"name":"3-campaign.jpg","query":"?shot=3"},{"name":"4-turnaround.jpg","query":"?shot=4"}]
+{"screenshots":[{"file":"screenshots/1-cover.jpg","height":720,"url":"game/index.html?shot=1","width":1280},{"file":"screenshots/2-cockpit.jpg","height":720,"url":"game/index.html?shot=2","width":1280},{"file":"screenshots/3-campaign.jpg","height":720,"url":"game/index.html?shot=3","width":1280},{"file":"screenshots/4-turnaround.jpg","height":720,"url":"game/index.html?shot=4","width":1280}]}

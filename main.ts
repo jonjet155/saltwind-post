@@ -1,7 +1,6 @@
-// HALCYON RUN entry program (Node standard library only).
-// Copies game/ and screenshots/ beside this file into the output directory
-// (MAKEFUN_OUTPUT_DIR outside the grader, /output inside it) and writes
-// dossier.json with the kit's vendored buildDossier, byte for byte.
+// HALCYON RUN — hands the game in: copies game/ and screenshots/ to the
+// output directory and writes dossier.json with the kit's buildDossier.
+// Node standard library only. Run: MAKEFUN_OUTPUT_DIR=out node main.ts
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +27,6 @@ try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
-  console.error(String(err));
+  console.error('dossier refused:', err.message);
   process.exitCode = 1;
 }
