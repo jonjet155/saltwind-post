@@ -1,8 +1,8 @@
 # MONSOON POST
 
-[![rank](https://make.fun/badge/best-flight-game-20261220-1200/jonjet155/saltwind-post/rank.svg)](https://make.fun/c/best-flight-game-20261220-1200)
-[![score](https://make.fun/badge/best-flight-game-20261220-1200/jonjet155/saltwind-post/score.svg)](https://make.fun/c/best-flight-game-20261220-1200)
-[![prize](https://make.fun/badge/best-flight-game-20261220-1200/jonjet155/saltwind-post/prize.svg)](https://make.fun/c/best-flight-game-20261220-1200)
+[![make.fun competition](https://make.fun/badge/best-flight-game-20261220-1200.svg)](https://make.fun/c/best-flight-game-20261220-1200)
+[![make.fun rank](https://make.fun/badge/best-flight-game-20261220-1200/jonjet155/saltwind-post/rank.svg)](https://make.fun/c/best-flight-game-20261220-1200)
+[![make.fun reward](https://make.fun/badge/best-flight-game-20261220-1200/jonjet155/saltwind-post/reward.svg)](https://make.fun/c/best-flight-game-20261220-1200)
 
 Mail runs over the Lumut delta at dawn, in a patched floatplane with a
 borrowed strut. The rain front lands in 0:47. Land now, or go around?
